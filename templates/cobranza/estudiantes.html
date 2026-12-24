@@ -1,0 +1,18 @@
+{% extends 'admin/base_site.html' %}
+
+{% block content %}
+{% if estudiantes %}
+<table>
+  <thead>
+    <tr><th>Documento</th><th>Nombres</th><th>Apellidos</th></tr>
+  </thead>
+  <tbody>
+    {% for est in estudiantes %}
+    <tr><td>{{ est.documento }}</td><td>{{ est.nombres }}</td><td>{{ est.apellidos }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Todavía no hay estudiantes. Añádelos en el panel.</p>
+{% endif %}
+{% endblock %}

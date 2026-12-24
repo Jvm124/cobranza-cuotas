@@ -1,0 +1,76 @@
+# Cobranza de Cuotas
+
+Aplicación web para el personal de un instituto pequeño que cobra sus cuotas por el banco.
+
+Antes anotaban los pagos en Excel. Para saber quién debía, revisaban fila por fila, y algunos pagos se olvidaban o se anotaban dos veces. Con esta aplicación podrán registrar los pagos de cada estudiante y ver cuánto debe, cuánta mora tiene y si está en riesgo por sus atrasos.
+
+Es un proyecto de práctica. El instituto y todos los datos son inventados.
+
+## Qué funciona hoy
+
+El proyecto avanza por etapas, y está terminada la 1 de 8:
+
+- El personal inicia sesión para entrar.
+- Registra estudiantes con su DNI, que debe tener 8 dígitos y no repetirse.
+- Ve la lista de estudiantes en una pantalla propia.
+
+Las reglas del negocio y las etapas que siguen están en [docs/PLAN.md](docs/PLAN.md).
+
+## Cómo se arranca
+
+Necesitas Python 3.14 y PostgreSQL 18. La aplicación usa Django 5.2, que se instala en el punto 2.
+
+**1. Crea la base de datos.** En pgAdmin, entra como `postgres` y ejecuta cada orden por separado, con tu propia clave:
+
+```sql
+CREATE USER cobranza_app WITH PASSWORD 'tu-clave' CREATEDB;
+CREATE DATABASE cobranza OWNER cobranza_app;
+```
+
+**2. Instala las librerías.** En PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+**3. Configura las claves.** Crea tu archivo `.env`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Ábrelo y llena las dos variables vacías:
+
+- `COBRANZA_DB_PASSWORD`: la clave que pusiste en el punto 1.
+- `COBRANZA_SECRET_KEY`: una clave nueva, que puedes crear con este comando:
+
+```powershell
+.\.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+**4. Crea las tablas y tu cuenta:**
+
+```powershell
+.\.venv\Scripts\python manage.py migrate
+.\.venv\Scripts\python manage.py createsuperuser
+```
+
+**5. Arranca:**
+
+```powershell
+.\.venv\Scripts\python manage.py runserver
+```
+
+- Panel: http://localhost:8000/admin/
+- Lista de estudiantes: http://localhost:8000/estudiantes/
+
+## Cómo se prueba
+
+```powershell
+.\.venv\Scripts\python manage.py test
+.\.venv\Scripts\python -m ruff check .
+.\.venv\Scripts\python manage.py makemigrations --check
+```
+
+Las pruebas usan una base aparte, `test_cobranza`, que Django crea y borra.
