@@ -1,0 +1,41 @@
+name: Pruebas
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: cobranza
+          POSTGRES_USER: cobranza_app
+          POSTGRES_PASSWORD: solo-para-pruebas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      COBRANZA_SECRET_KEY: solo-para-pruebas
+      COBRANZA_DB_NAME: cobranza
+      COBRANZA_DB_USER: cobranza_app
+      COBRANZA_DB_PASSWORD: solo-para-pruebas
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m ruff check .
+      - run: python manage.py makemigrations --check
+      - run: python manage.py test
