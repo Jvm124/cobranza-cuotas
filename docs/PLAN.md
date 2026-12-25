@@ -55,7 +55,11 @@ calendario del ciclo, con su vencimiento y su monto: 5 en cuotas o 1 al contado.
 estudiante no se inscribe dos veces en el mismo ciclo, salvo que la inscripción anterior
 esté cancelada.
 
-- Mensaje: «Este estudiante ya está inscrito en este ciclo».
+Se inscribe hasta el día en que vence la cuota 1, incluido. Después solo puede hacerlo
+administración, con un motivo: por ejemplo, si un error se descubrió tarde.
+
+- Mensajes: «Este estudiante ya está inscrito en este ciclo». «La cuota 1 venció el
+  26/02/2027. Ya no se puede inscribir en este ciclo».
 
 ### RN-02. Atraso
 
@@ -149,6 +153,26 @@ El dinero por devolver se marca como devuelto una sola vez. Queda quién lo marc
 
 - Mensaje: «Este dinero ya fue devuelto».
 
+### RN-13. Calendario del ciclo
+
+Un ciclo solo se guarda con su calendario completo: las 5 cuotas y la de al contado. Si ya
+tiene inscritos, su calendario y su mora no se cambian. Las inscripciones canceladas no
+cuentan.
+
+- Mensajes: «Faltan las cuotas 4 y 5 de la modalidad en cuotas». «Este ciclo ya tiene
+  inscritos: su calendario y su mora no se pueden cambiar».
+
+### RN-14. Inscripción hecha por error
+
+Se cancela con un motivo. Queda quién la canceló y cuándo, y no se deshace. Si tiene pagos
+vigentes, primero se anulan y después se anotan en la inscripción correcta.
+
+- Ejemplo: inscribieron a Luis al contado por error y ya pagó S/ 700. Se anula ese pago, se
+  cancela la inscripción, se le inscribe en cuotas y se anota el pago otra vez, con el mismo
+  número de operación.
+- Mensajes: «Escribe el motivo de la cancelación». «Esta inscripción tiene pagos: anúlalos
+  primero». «Esta inscripción ya está cancelada».
+
 ## 4. Datos
 
 ### Tablas
@@ -159,7 +183,7 @@ El dinero por devolver se marca como devuelto una sola vez. Queda quién lo marc
 | Estudiante                 | Documento (DNI de 8 dígitos), nombres, apellidos                                                                                                     | Documento                                |
 | Ciclo                      | Nombre, mora por día                                                                                                                                 | Nombre                                   |
 | CuotaCiclo (el calendario) | Ciclo, modalidad, número, vencimiento, monto                                                                                                         | Ciclo + modalidad + número               |
-| Matricula                  | Estudiante, ciclo, modalidad, estado, quién y cuándo inscribió, fecha de retiro                                                                      | Estudiante + ciclo, salvo las canceladas |
+| Matricula                  | Estudiante, ciclo, modalidad, estado, fecha de retiro; quién y cuándo la inscribió (con motivo, si fue fuera de fecha) y la canceló (con motivo)     | Estudiante + ciclo, salvo las canceladas |
 | Cuota                      | Matrícula, número, vencimiento, monto                                                                                                                | Matrícula + número                       |
 | Pago                       | Cuota, operación, fecha de pago, monto, parte a la mora, parte por devolver, estado; quién y cuándo lo registró, lo anuló (con motivo) y lo devolvió | Operación, salvo los anulados            |
 | Conciliacion               | Nombre del archivo, desde, hasta, quién y cuándo                                                                                                     | —                                        |
@@ -180,8 +204,8 @@ La cuota 1 incluye el derecho de matrícula, que en este ejemplo es de S/ 200.
 
 ### Estados
 
-- **Matrícula:** de Inscrita a Cancelada, al cerrar la matrícula. De Inscrita a Retirada,
-  si ya estaba matriculado.
+- **Matrícula:** de Inscrita a Cancelada, al cerrar la matrícula o si fue un error. De
+  Inscrita a Retirada, si ya estaba matriculado.
 - **Pago:** de Vigente a Anulado.
 - Ningún cambio se deshace.
 
@@ -194,7 +218,8 @@ riesgo». La cuota no tiene estado: deja de contar si su matrícula está cancel
 
 - Repetir lo que indica la tabla. Las claves de la RN-01 y la RN-04 llevan una condición.
 - Un pago con monto cero o negativo, o con partes que sumen más que su monto.
-- Un pago anulado sin motivo, sin quién o sin cuándo.
+- Un pago anulado o una matrícula cancelada sin motivo, sin quién o sin cuándo. Al cerrar la
+  matrícula, el motivo lo escribe el sistema.
 - Borrar un estudiante o un ciclo que ya tiene matrículas.
 
 ## 5. Acciones y pantallas
@@ -205,9 +230,11 @@ con el mismo marco del panel.
 | Acción                                    | Quién          | Reglas                     | Dónde               |
 | ----------------------------------------- | -------------- | -------------------------- | ------------------- |
 | Registrar y corregir estudiantes          | Los dos roles  | —                          | Panel               |
-| Crear ciclos, con su calendario y su mora | Administración | RN-01, RN-10               | Panel               |
+| Crear ciclos, con su calendario y su mora | Administración | RN-10, RN-13               | Panel               |
 | Ver matrículas, cuotas y pagos            | Los dos roles  | —                          | Panel, solo lectura |
 | Inscribir                                 | Los dos roles  | RN-01, RN-11               | Pantalla propia     |
+| Inscribir fuera de fecha                  | Administración | RN-01                      | Pantalla propia     |
+| Cancelar una inscripción hecha por error  | Los dos roles  | RN-14                      | Pantalla propia     |
 | Registrar un pago                         | Los dos roles  | RN-03, RN-04, RN-09, RN-10 | Pantalla propia     |
 | Anular un pago                            | Los dos roles  | RN-05                      | Pantalla propia     |
 | Ver y descargar deudas                    | Los dos roles  | RN-02, RN-06, RN-10        | Pantalla propia     |
@@ -280,7 +307,7 @@ Archivos de una app, según lo que necesite:
 | N.º | Etapa                          | Qué se ve funcionando                                                   | Reglas                     | Estado    |
 | --- | ------------------------------ | ----------------------------------------------------------------------- | -------------------------- | --------- |
 | 1   | Esqueleto                      | Entro al panel, registro a Luis y lo veo también en una pantalla propia | —                          | Terminada |
-| 2   | Ciclos e inscripción           | Inscribo a Luis y aparecen sus cuotas. GitHub corre las pruebas         | RN-01                      | En curso  |
+| 2   | Ciclos e inscripción           | Inscribo a Luis y aparecen sus cuotas. GitHub corre las pruebas         | RN-01, RN-13, RN-14        | En curso  |
 | 3   | Pagos                          | Anoto S/ 300 de una cuota de S/ 500, faltan S/ 200, y anulo un pago     | RN-03, RN-04, RN-05        | Pendiente |
 | 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | —                          | Pendiente |
 | 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Pendiente |
@@ -288,16 +315,18 @@ Archivos de una app, según lo que necesite:
 | 7   | Conciliación                   | Subo el archivo del banco y veo qué coincide y qué no                   | RN-08                      | Pendiente |
 | 8   | Entrega                        | Otra persona lo arranca siguiendo el README                             | —                          | Pendiente |
 
-La RN-03 empieza en la etapa 3 con la cuota y lo que sobra. La parte de la mora se agrega en
-la etapa 5.
+Tres reglas se completan en una etapa posterior:
+
+- **RN-01:** inscribir fuera de fecha se agrega en la etapa 4, con los roles.
+- **RN-03:** empieza en la etapa 3 con la cuota y lo que sobra. La mora se agrega en la 5.
+- **RN-14:** revisar si hay pagos se agrega en la etapa 3.
 
 ## 8. Por decidir
 
-- **Etapa 2:** qué pasa si el calendario está incompleto o se corrige cuando ya hay
-  inscritos. Cómo se cancela una inscripción hecha por error.
 - **Etapa 3:** qué fechas de pago se aceptan. Si se puede pagar la cuota 3 debiendo la 2.
   Qué pasa si se anula un pago de la cuota 1 después del cierre.
-- **Etapa 6:** qué fechas de retiro se aceptan.
+- **Etapa 6:** qué fechas de retiro se aceptan. Si la matrícula se puede cerrar otra vez, por
+  quienes se inscribieron fuera de fecha.
 - **Etapa 7:** qué hacer si la operación coincide, pero la fecha no.
 
 ## 9. Decisiones y motivos
@@ -317,3 +346,9 @@ la etapa 5.
   segundo, el panel mostraría un error 500.
 - **Solo se acepta DNI.** Es lo más simple para empezar, y tiene un formato que se puede
   revisar. Aceptar otro documento después es agregar un campo con su tipo.
+- **Un ciclo con inscritos no se corrige.** Así nadie cambia por accidente lo que los
+  estudiantes ya aceptaron. La mora por día tampoco se cambia: se guarda en el ciclo y
+  movería la deuda de todos. Límite conocido: para corregir un error hay que cancelar esas
+  inscripciones y repetirlas.
+- **Fuera de fecha inscribe solo administración.** Sin esa salida, un error del personal
+  descubierto tarde dejaría al estudiante fuera del ciclo.
