@@ -1,6 +1,6 @@
 # Plan: Cobranza de Cuotas
 
-Plan aprobado el 23/12/2026. Etapa actual: 2.
+Plan aprobado el 23/12/2026. Etapa actual: 3.
 Al terminar cada etapa se actualizan las secciones 7 y 8.
 
 ## 1. Qué es
@@ -258,7 +258,7 @@ con el mismo marco del panel.
     usuarios/       las cuentas del personal y los roles
     cobranza/       estudiante, ciclo, matrícula, cuota y pago
     conciliacion/   el archivo del banco y la comparación
-    templates/      las plantillas HTML
+    templates/      las plantillas HTML; admin/ agrega botones a las páginas del panel
     docs/           PLAN.md, adr/ (decisiones) y problemas/ (errores resueltos)
 
 Archivos de una app, según lo que necesite:
@@ -310,7 +310,7 @@ Archivos de una app, según lo que necesite:
 | N.º | Etapa                          | Qué se ve funcionando                                                   | Reglas                     | Estado    |
 | --- | ------------------------------ | ----------------------------------------------------------------------- | -------------------------- | --------- |
 | 1   | Esqueleto                      | Entro al panel, registro a Luis y lo veo también en una pantalla propia | —                          | Terminada |
-| 2   | Ciclos e inscripción           | Inscribo a Luis y aparecen sus cuotas. GitHub corre las pruebas         | RN-01, RN-13, RN-14        | En curso  |
+| 2   | Ciclos e inscripción           | Inscribo a Luis y aparecen sus cuotas. GitHub corre las pruebas         | RN-01, RN-13, RN-14        | Terminada |
 | 3   | Pagos                          | Anoto S/ 300 de una cuota de S/ 500, faltan S/ 200, y anulo un pago     | RN-03, RN-04, RN-05        | Pendiente |
 | 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | —                          | Pendiente |
 | 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Pendiente |
@@ -349,6 +349,9 @@ Tres reglas se completan en una etapa posterior:
   monto fijo puede superar ese tope.
 - **Inscribir y pagar van en pantallas propias.** Si dos personas chocan en el mismo
   segundo, el panel mostraría un error 500.
+- **Al inscribir se escribe el DNI.** Con un número equivocado casi nunca aparece otro
+  estudiante, y la pantalla avisa que ese DNI no existe. Una lista con todos los estudiantes
+  sería larga y es fácil elegir la fila de al lado.
 - **Solo se acepta DNI.** Es lo más simple para empezar, y tiene un formato que se puede
   revisar. Aceptar otro documento después es agregar un campo con su tipo.
 - **Un ciclo con inscritos no se corrige.** Así nadie cambia por accidente lo que los

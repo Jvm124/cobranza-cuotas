@@ -1,0 +1,7 @@
+{% extends 'admin/change_form.html' %}
+
+{% block object-tools-items %}
+{% if original.estado == 'inscrita' and perms.cobranza.change_matricula %}
+<li><a href="{% url 'cancelar_inscripcion' original.pk %}">Cancelar inscripción</a></li>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,117 @@
+from datetime import date
+from decimal import Decimal
+from unittest.mock import patch
+
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.urls import reverse
+
+from cobranza import servicios
+from cobranza.models import Cuota, Matricula, Modalidad
+
+from .datos import crear_ciclo, crear_luis, crear_usuario, reloj_en
+
+YA_INSCRITO = 'Este estudiante ya está inscrito en este ciclo'
+
+
+class InscribirTests(TestCase):
+    def setUp(self):
+        self.enterContext(reloj_en(2027, 2, 1))
+        self.usuario = crear_usuario('Pepe')
+        self.luis = crear_luis()
+        self.ciclo = crear_ciclo()
+
+    def inscribir(self, modalidad=Modalidad.CUOTAS):
+        return servicios.inscribir(self.luis, self.ciclo, modalidad, self.usuario)
+
+    def test_rn01_en_cuotas_copia_las_5_del_calendario(self):
+        cuotas = self.inscribir().cuotas.order_by('numero')
+        self.assertEqual(
+            list(cuotas.values_list('numero', 'vencimiento', 'monto')),
+            [
+                (1, date(2027, 2, 26), Decimal(700)),
+                (2, date(2027, 3, 31), Decimal(500)),
+                (3, date(2027, 4, 30), Decimal(500)),
+                (4, date(2027, 5, 31), Decimal(500)),
+                (5, date(2027, 6, 30), Decimal(500)),
+            ],
+        )
+
+    def test_rn01_al_contado_es_una_sola_cuota(self):
+        cuota = self.inscribir(Modalidad.CONTADO).cuotas.get()
+        self.assertEqual((cuota.numero, cuota.monto), (1, Decimal(2700)))
+
+    def test_rn01_no_se_inscribe_dos_veces(self):
+        self.inscribir()
+        with self.assertRaisesMessage(ValidationError, YA_INSCRITO):
+            self.inscribir()
+
+    def test_rn01_dos_personas_lo_inscriben_a_la_vez(self):
+        """La otra guarda justo después de nuestra revisión, y la base rechaza la segunda."""
+        self.inscribir()
+        with (
+            patch.object(Matricula, 'full_clean'),
+            self.assertRaisesMessage(ValidationError, YA_INSCRITO),
+        ):
+            self.inscribir()
+
+    def test_rn01_se_inscribe_hasta_el_ultimo_minuto_del_vencimiento(self):
+        with reloj_en(2027, 2, 26, 23, 59):
+            self.inscribir()
+
+    def test_rn01_no_se_inscribe_al_dia_siguiente(self):
+        mensaje = 'La cuota 1 venció el 26/02/2027. Ya no se puede inscribir en este ciclo'
+        with reloj_en(2027, 2, 27), self.assertRaisesMessage(ValidationError, mensaje):
+            self.inscribir()
+
+    def test_si_falla_una_cuota_no_queda_la_matricula(self):
+        with patch.object(Cuota, 'save', side_effect=RuntimeError), self.assertRaises(RuntimeError):
+            self.inscribir()
+        self.assertFalse(Matricula.objects.exists())
+
+
+class PantallaInscribirTests(TestCase):
+    def setUp(self):
+        self.enterContext(reloj_en(2027, 2, 1))
+        self.usuario = crear_usuario('Pepe', 'add_matricula', 'view_matricula', 'view_cuota')
+        self.client.force_login(self.usuario)
+        crear_luis()
+        self.ciclo = crear_ciclo()
+
+    def enviar(self, dni='01234567'):
+        datos = {'estudiante': dni, 'ciclo': self.ciclo.pk, 'modalidad': Modalidad.CUOTAS}
+        return self.client.post(reverse('inscribir'), datos, follow=True)
+
+    def test_inscribe_y_muestra_las_cuotas(self):
+        respuesta = self.enviar()
+        matricula = Matricula.objects.get()
+        self.assertRedirects(
+            respuesta, reverse('admin:cobranza_matricula_change', args=[matricula.pk])
+        )
+        self.assertContains(respuesta, 'Se inscribió a Pérez, Luis, ciclo 2027-1')
+        self.assertContains(respuesta, '700.00', count=1)
+        self.assertContains(respuesta, '500.00', count=4)
+
+    def test_quien_inscribe_sale_de_la_sesion(self):
+        self.enviar()
+        self.assertEqual(Matricula.objects.get().inscrita_por, self.usuario)
+
+    def test_rn01_muestra_el_mensaje_de_la_regla(self):
+        self.enviar()
+        self.assertContains(self.enviar(), YA_INSCRITO)
+
+    def test_avisa_si_el_dni_no_existe(self):
+        self.assertContains(self.enviar('99999999'), 'No hay un estudiante con ese DNI')
+
+    def test_avisa_si_no_hay_ciclos(self):
+        self.ciclo.delete()
+        self.assertContains(self.client.get(reverse('inscribir')), 'Todavía no hay ciclos')
+
+    def test_sin_sesion_lleva_al_login(self):
+        self.client.logout()
+        respuesta = self.client.get(reverse('inscribir'))
+        self.assertRedirects(respuesta, '/admin/login/?next=/inscribir/')
+
+    def test_sin_permiso_no_entra(self):
+        self.client.force_login(crear_usuario('Ana'))
+        self.assertEqual(self.client.get(reverse('inscribir')).status_code, 403)
