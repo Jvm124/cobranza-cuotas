@@ -1,0 +1,6 @@
+{% extends 'error.html' %}
+
+{% block titulo %}Esta cuenta está bloqueada{% endblock %}
+{% block texto %}
+Hubo {{ failure_limit }} intentos fallidos seguidos. Se desbloquea sola a los 15 minutos.
+{% endblock %}

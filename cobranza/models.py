@@ -105,6 +105,11 @@ class Matricula(models.Model):
         related_name='inscripciones_hechas',
     )
     inscrita_el = models.DateTimeField(auto_now_add=True)
+    motivo_fuera_de_fecha = models.CharField(
+        'motivo de inscribir fuera de fecha',
+        max_length=200,
+        blank=True,
+    )
     cancelada_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -121,6 +126,7 @@ class Matricula(models.Model):
 
     class Meta:
         verbose_name = 'matrícula'
+        permissions = [('inscribir_fuera_de_fecha', 'Puede inscribir fuera de fecha')]
         constraints = [
             # RN-01: una inscripción cancelada no impide inscribirse otra vez.
             models.UniqueConstraint(

@@ -1,14 +1,14 @@
-from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
 from cobranza.models import Estudiante
 
+from .datos import crear_usuario
+
 
 class ListaEstudiantesTests(TestCase):
     def setUp(self):
-        usuario = get_user_model().objects.create_user(username='Pepe', is_staff=True)
-        self.client.force_login(usuario)
+        self.client.force_login(crear_usuario('Pepe', 'view_estudiante'))
 
     def test_muestra_los_estudiantes(self):
         Estudiante.objects.create(documento='01234567', nombres='Ana', apellidos='Garcia')
@@ -23,3 +23,7 @@ class ListaEstudiantesTests(TestCase):
         self.client.logout()
         respuesta = self.client.get(reverse('lista_estudiantes'))
         self.assertRedirects(respuesta, '/admin/login/?next=/estudiantes/')
+
+    def test_sin_permiso_no_entra(self):
+        self.client.force_login(crear_usuario('Ana'))
+        self.assertEqual(self.client.get(reverse('lista_estudiantes')).status_code, 403)

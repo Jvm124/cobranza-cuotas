@@ -58,6 +58,16 @@ class CicloAdmin(admin.ModelAdmin):
         return fieldsets
 
 
+def quien(campo):
+    """Muestra a la persona sin enlace a su cuenta, que el analista no puede abrir."""
+
+    @admin.display(description=campo.replace('_', ' '))
+    def nombre(registro):
+        return getattr(registro, campo)
+
+    return nombre
+
+
 class SoloLecturaAdmin(admin.ModelAdmin):
     """Para lo que solo cambia con servicios.py. Ni el superusuario lo edita en el panel."""
 
@@ -97,9 +107,12 @@ class MatriculaAdmin(SoloLecturaAdmin):
     inlines = [CuotaInline]
 
     def get_fields(self, request, obj=None):
-        campos = ['estudiante', 'ciclo', 'modalidad', 'estado', 'inscrita_por', 'inscrita_el']
+        campos = ['estudiante', 'ciclo', 'modalidad', 'estado']
+        campos += [quien('inscrita_por'), 'inscrita_el']
+        if obj and obj.motivo_fuera_de_fecha:
+            campos += ['motivo_fuera_de_fecha']
         if obj and obj.estado == EstadoMatricula.CANCELADA:
-            campos += ['cancelada_por', 'cancelada_el', 'motivo_cancelacion']
+            campos += [quien('cancelada_por'), 'cancelada_el', 'motivo_cancelacion']
         return campos
 
 
@@ -118,7 +131,7 @@ class PagoAdmin(SoloLecturaAdmin):
 
     def get_fields(self, request, obj=None):
         campos = ['cuota', 'operacion', 'fecha', 'monto', 'por_devolver', 'estado']
-        campos += ['registrado_por', 'registrado_el']
+        campos += [quien('registrado_por'), 'registrado_el']
         if obj and obj.estado == EstadoPago.ANULADO:
-            campos += ['anulado_por', 'anulado_el', 'motivo_anulacion']
+            campos += [quien('anulado_por'), 'anulado_el', 'motivo_anulacion']
         return campos

@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -9,7 +10,7 @@ from django.urls import reverse
 from cobranza import servicios
 from cobranza.models import Cuota, Matricula, Modalidad
 
-from .datos import crear_ciclo, crear_luis, crear_usuario, reloj_en
+from .datos import crear_ciclo, crear_luis, crear_usuario, pagar, reloj_en
 
 YA_INSCRITO = 'Este estudiante ya está inscrito en este ciclo'
 
@@ -64,6 +65,42 @@ class InscribirTests(TestCase):
         with reloj_en(2027, 2, 27), self.assertRaisesMessage(ValidationError, mensaje):
             self.inscribir()
 
+    def test_rn01_administracion_inscribe_fuera_de_fecha_con_un_motivo(self):
+        ana = crear_usuario('Ana', 'inscribir_fuera_de_fecha')
+        with reloj_en(2027, 4, 15):
+            for motivo in ['', '   ']:
+                with (
+                    self.subTest(motivo=motivo),
+                    self.assertRaisesMessage(ValidationError, 'escribe el motivo'),
+                ):
+                    servicios.inscribir(self.luis, self.ciclo, Modalidad.CUOTAS, ana, motivo)
+            matricula = servicios.inscribir(
+                self.luis, self.ciclo, Modalidad.CUOTAS, ana, 'Era en cuotas'
+            )
+        self.assertEqual(matricula.motivo_fuera_de_fecha, 'Era en cuotas')
+        self.assertEqual(matricula.cuotas.count(), 5)
+
+    def test_rn01_un_error_descubierto_tarde_se_corrige(self):
+        """Luis pagó a tiempo, pero lo inscribieron al contado y lo notan en abril."""
+        ana = crear_usuario('Ana', 'inscribir_fuera_de_fecha')
+        a_tiempo = date(2027, 2, 1)
+        error = servicios.inscribir(self.luis, self.ciclo, Modalidad.CONTADO, ana)
+        pago = pagar(error, 1, '700', fecha=a_tiempo)
+        with reloj_en(2027, 4, 15):
+            servicios.anular_pago(pago, 'Era en cuotas', ana)
+            servicios.cancelar_inscripcion(error, 'Era en cuotas', ana)
+            correcta = servicios.inscribir(
+                self.luis, self.ciclo, Modalidad.CUOTAS, ana, 'Era en cuotas'
+            )
+            pago = pagar(correcta, 1, '700', fecha=a_tiempo)
+        self.assertEqual(pago.por_devolver, 0)
+
+    def test_rn01_a_tiempo_no_queda_un_motivo(self):
+        matricula = servicios.inscribir(
+            self.luis, self.ciclo, Modalidad.CUOTAS, self.usuario, 'No hacía falta'
+        )
+        self.assertEqual(matricula.motivo_fuera_de_fecha, '')
+
     def test_si_falla_una_cuota_no_queda_la_matricula(self):
         with patch.object(Cuota, 'save', side_effect=RuntimeError), self.assertRaises(RuntimeError):
             self.inscribir()
@@ -78,9 +115,9 @@ class PantallaInscribirTests(TestCase):
         crear_luis()
         self.ciclo = crear_ciclo()
 
-    def enviar(self, dni='01234567'):
+    def enviar(self, dni='01234567', **otros):
         datos = {'estudiante': dni, 'ciclo': self.ciclo.pk, 'modalidad': Modalidad.CUOTAS}
-        return self.client.post(reverse('inscribir'), datos, follow=True)
+        return self.client.post(reverse('inscribir'), datos | otros, follow=True)
 
     def test_inscribe_y_muestra_las_cuotas(self):
         respuesta = self.enviar()
@@ -100,6 +137,18 @@ class PantallaInscribirTests(TestCase):
     def test_rn01_muestra_el_mensaje_de_la_regla(self):
         self.enviar()
         self.assertContains(self.enviar(), YA_INSCRITO)
+
+    def test_rn01_pide_el_motivo_solo_fuera_de_fecha(self):
+        permisos = ['add_matricula', 'view_matricula', 'inscribir_fuera_de_fecha']
+        self.client.force_login(crear_usuario('Ana', *permisos))
+        self.assertNotContains(self.client.get(reverse('inscribir')), 'Motivo:')
+        with reloj_en(2027, 2, 27):
+            self.client.force_login(get_user_model().objects.get(username='Ana'))
+            self.assertContains(self.enviar(), 'Motivo:')
+            # Con otro error, el motivo ya escrito sigue a la vista.
+            respuesta = self.enviar('99999999', motivo='Era en cuotas')
+            self.assertContains(respuesta, 'Motivo:')
+            self.assertContains(self.enviar(motivo='Era en cuotas'), 'Era en cuotas')
 
     def test_avisa_si_el_dni_no_existe(self):
         self.assertContains(self.enviar('99999999'), 'No hay un estudiante con ese DNI')

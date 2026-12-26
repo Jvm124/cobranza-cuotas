@@ -48,9 +48,14 @@ class RegistrarPagoTests(TestCase):
         self.comprobar_rechazo('Sobran S/ 99.50: quedarán por devolver', monto='799.50')
 
     def test_rn03_al_confirmar_lo_que_sobra_queda_por_devolver(self):
-        pago = pagar(self.matricula, 1, '799.50', confirmado=True)
+        pago = pagar(self.matricula, 1, '799.50', confirmado=Decimal('99.50'))
         self.assertEqual(pago.por_devolver, Decimal('99.50'))
         self.assertEqual(self.saldo(1), 0)
+
+    def test_rn03_se_confirma_el_monto_que_se_vio(self):
+        """Vio S/ 99.50. Si ahora sobra otro monto, vuelve a preguntar."""
+        vio = Decimal('99.50')
+        self.comprobar_rechazo('Sobran S/ 199.50', monto='899.50', confirmado=vio)
 
     def test_rn03_el_monto_es_mayor_que_cero(self):
         for monto in ['0', '-5']:
@@ -101,7 +106,7 @@ class RegistrarPagoTests(TestCase):
             tarde = {'monto': '400', 'operacion': '002', 'fecha': date(2027, 2, 27)}
             mensaje = 'La cuota 1 ya venció: este pago quedará por devolver'
             self.comprobar_rechazo(mensaje, **tarde)
-            pago = pagar(self.matricula, 1, confirmado=True, **tarde)
+            pago = pagar(self.matricula, 1, confirmado=Decimal(400), **tarde)
         self.assertEqual(pago.por_devolver, Decimal(400))
         self.assertEqual(self.saldo(1), Decimal(400))
 
@@ -129,7 +134,8 @@ class DosPagosALaVezTests(TransactionTestCase):
 
         def anotar(operacion):
             try:
-                return pagar(matricula, 1, '700', operacion, confirmado=True).por_devolver
+                pago = pagar(matricula, 1, '700', operacion, confirmado=Decimal(700))
+                return pago.por_devolver
             finally:
                 connection.close()
 
@@ -188,8 +194,16 @@ class PantallaPagarTests(TestCase):
         respuesta = self.enviar('799.50')
         self.assertContains(respuesta, 'Sobran S/ 99.50: quedarán por devolver')
         self.assertContains(respuesta, casilla)
-        respuesta = self.enviar('799.50', confirmado='on')
+        respuesta = self.enviar('799.50', confirmado='99.50')
         self.assertContains(respuesta, 'Quedan S/ 99.50 por devolver')
+
+    def test_rn03_si_cambia_el_monto_la_casilla_sale_sin_marcar(self):
+        respuesta = self.enviar('899.50', confirmado='99.50')
+        self.assertContains(
+            respuesta,
+            '<input type="checkbox" name="confirmado" value="199.50" id="id_confirmado">',
+            html=True,
+        )
 
     def test_rn04_muestra_el_mensaje_de_la_regla(self):
         self.enviar('300')

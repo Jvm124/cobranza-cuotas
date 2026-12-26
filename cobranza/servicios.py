@@ -17,20 +17,21 @@ from .models import (
 )
 
 
-def inscribir(estudiante, ciclo, modalidad, usuario):
+def inscribir(estudiante, ciclo, modalidad, usuario, motivo=''):
     """RN-01: crea la matrícula y copia sus cuotas del calendario del ciclo."""
     calendario = list(ciclo.calendario.filter(modalidad=modalidad).order_by('numero'))
     vence_la_1 = calendario[0].vencimiento
     if timezone.localdate() > vence_la_1:
-        raise ValidationError(
-            f'La cuota 1 venció el {vence_la_1:%d/%m/%Y}. Ya no se puede inscribir en este ciclo'
-        )
+        motivo = revisar_fuera_de_fecha(vence_la_1, motivo.strip(), usuario)
+    else:
+        motivo = ''
 
     matricula = Matricula(
         estudiante=estudiante,
         ciclo=ciclo,
         modalidad=modalidad,
         inscrita_por=usuario,
+        motivo_fuera_de_fecha=motivo,
     )
     matricula.full_clean()
     try:
@@ -46,6 +47,18 @@ def inscribir(estudiante, ciclo, modalidad, usuario):
         # Otra persona lo inscribió en el mismo segundo, después de full_clean.
         raise ValidationError(YA_INSCRITO) from error
     return matricula
+
+
+def revisar_fuera_de_fecha(vencimiento, motivo, usuario):
+    """Vencida la cuota 1, solo inscribe administración, y con un motivo."""
+    vencio = f'La cuota 1 venció el {vencimiento:%d/%m/%Y}.'
+    if not usuario.has_perm('cobranza.inscribir_fuera_de_fecha'):
+        raise ValidationError(f'{vencio} Ya no se puede inscribir en este ciclo')
+    if not motivo:
+        raise ValidationError(
+            f'{vencio} Para inscribir fuera de fecha, escribe el motivo', code='motivo'
+        )
+    return motivo
 
 
 @transaction.atomic
@@ -68,8 +81,11 @@ def cancelar_inscripcion(matricula, motivo, usuario):
     return matricula
 
 
-def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=False):
-    """RN-03: anota un depósito. Lo que no entra en la cuota queda por devolver."""
+def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=None):
+    """RN-03: anota un depósito. Lo que no entra en la cuota queda por devolver.
+
+    `confirmado` es el monto por devolver que la persona ya vio y aceptó.
+    """
     revisar_fecha(fecha)
     try:
         with transaction.atomic():
@@ -95,8 +111,8 @@ def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=False):
                 registrado_por=usuario,
             )
             pago.full_clean()
-            if sobra and not confirmado:
-                raise ValidationError(aviso, code='confirmar')
+            if sobra and sobra != confirmado:
+                raise ValidationError(aviso, code='confirmar', params={'sobra': sobra})
             pago.save()
     except IntegrityError as error:
         # Otra persona anotó la misma operación en el mismo segundo.

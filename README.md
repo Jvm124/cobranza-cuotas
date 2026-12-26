@@ -10,13 +10,14 @@ Es un proyecto de práctica. El instituto y todos los datos son inventados.
 
 ## Qué funciona hoy
 
-El proyecto avanza por etapas, y están terminadas 3 de 8:
+El proyecto avanza por etapas, y están terminadas 4 de 8:
 
-- El personal inicia sesión para entrar.
+- El personal inicia sesión para entrar. Tras 5 claves equivocadas seguidas, la cuenta se bloquea 15 minutos.
+- Hay dos roles. El analista registra estudiantes, inscripciones y pagos. Administración hace lo mismo, y además crea ciclos y maneja las cuentas.
 - Registra estudiantes con su DNI, que debe tener 8 dígitos y no repetirse.
 - Ve la lista de estudiantes en una pantalla propia.
 - Crea ciclos, como 2027-1, con su calendario de cuotas. No se guarda un calendario incompleto ni con vencimientos en desorden.
-- Inscribe a un estudiante con su DNI, en cuotas o al contado, y sus cuotas se crean solas.
+- Inscribe a un estudiante con su DNI, en cuotas o al contado, y sus cuotas se crean solas. Si la cuota 1 ya venció, solo inscribe administración, con un motivo.
 - Cancela una inscripción hecha por error, con un motivo. Queda quién la canceló y cuándo.
 - Anota los pagos hechos en el banco, completos o en partes, y ve cuánto falta de cada cuota. No se acepta dos veces el mismo número de operación.
 - Anula un pago mal anotado, con un motivo. Queda quién lo anuló y cuándo.
@@ -69,9 +70,13 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python manage.py runserver
 ```
 
-- Panel: http://localhost:8000/admin/
-- Lista de estudiantes: http://localhost:8000/estudiantes/
-- Inscribir: http://localhost:8000/inscribir/
+Abre http://localhost:8000 y entra con la cuenta del punto 4. Es un superusuario: sirve para crear las demás cuentas en **Usuarios**, cada una con su rol.
+
+Si una cuenta se bloquea y no puedes esperar los 15 minutos:
+
+```powershell
+.\.venv\Scripts\python manage.py axes_reset_username nombre-de-usuario
+```
 
 ## Cómo se prueba
 

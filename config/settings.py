@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -39,8 +40,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'usuarios',
     'cobranza',
+    'axes',
+    # Va al final: sus roles usan los permisos de las demás.
+    'usuarios',
 ]
 
 MIDDLEWARE = [
@@ -52,6 +55,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -130,5 +134,28 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Cuentas y login
+
 AUTH_USER_MODEL = 'usuarios.Usuario'
 LOGIN_URL = 'admin:login'
+
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',  # primero mira si la cuenta está bloqueada
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+# Tras 5 fallos, la cuenta se bloquea 15 minutos. Insistir no alarga el bloqueo.
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = ['username']
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = 'bloqueado.html'
+# Solo se cuentan los fallos: no guarda cada entrada ni agrega páginas al panel.
+AXES_DISABLE_ACCESS_LOG = True
+AXES_ENABLE_ADMIN = False
+# django-axes recomienda bloquear también la red. Aquí no, porque una oficina la comparte:
+# docs/PLAN.md, sección 9.
+SILENCED_SYSTEM_CHECKS = ['axes.W006']
