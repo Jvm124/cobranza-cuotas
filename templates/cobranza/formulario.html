@@ -1,0 +1,24 @@
+{% extends 'admin/base_site.html' %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">{% endblock %}
+
+{% block content %}
+{% block resumen %}{% endblock %}
+<form method="post">
+  {% csrf_token %}
+  {{ formulario.non_field_errors }}
+  <fieldset class="module aligned">
+    {% for campo in formulario %}
+    <div class="form-row{% if campo.errors %} errors{% endif %}">
+      {{ campo.errors }}
+      <div class="flex-container">{{ campo.label_tag }} {{ campo }}</div>
+    </div>
+    {% endfor %}
+  </fieldset>
+  <div class="submit-row">
+    <input type="submit" class="default" value="{% block boton %}Guardar{% endblock %}">
+    {% block volver %}{% endblock %}
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends 'cobranza/formulario.html' %}
+
+{% block content %}
+{% if hay_ciclos %}
+{{ block.super }}
+{% else %}
+<p>Todavía no hay ciclos. Crea uno en el panel, con su calendario.</p>
+{% endif %}
+{% endblock %}
+
+{% block boton %}Inscribir{% endblock %}

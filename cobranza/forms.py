@@ -1,11 +1,40 @@
+from django import forms
 from django.core.exceptions import ValidationError
-from django.forms import BaseInlineFormSet
 from django.utils.text import get_text_list
 
-from .models import CALENDARIO_COMPLETO, Modalidad
+from .models import CALENDARIO_COMPLETO, FALTA_EL_MOTIVO, Ciclo, Estudiante, Modalidad
 
 
-class CalendarioFormSet(BaseInlineFormSet):
+class InscribirForm(forms.Form):
+    # Se escribe el DNI y to_field_name busca al estudiante que lo tiene.
+    estudiante = forms.ModelChoiceField(
+        Estudiante.objects.all(),
+        to_field_name='documento',
+        label='DNI del estudiante',
+        widget=forms.TextInput(attrs={'maxlength': 8, 'inputmode': 'numeric'}),
+        error_messages={
+            'invalid_choice': 'No hay un estudiante con ese DNI. Regístralo primero en el panel',
+        },
+    )
+    ciclo = forms.ModelChoiceField(
+        Ciclo.objects.order_by('-nombre'),
+        empty_label='Elige un ciclo',
+    )
+    modalidad = forms.ChoiceField(
+        choices=Modalidad,
+        widget=forms.RadioSelect(attrs={'class': 'radiolist'}),
+    )
+
+
+class CancelarInscripcionForm(forms.Form):
+    motivo = forms.CharField(
+        max_length=200,
+        widget=forms.TextInput(attrs={'class': 'vTextField'}),
+        error_messages={'required': FALTA_EL_MOTIVO},
+    )
+
+
+class CalendarioFormSet(forms.BaseInlineFormSet):
     """RN-13: el calendario está completo y sus cuotas vencen en orden."""
 
     def clean(self):

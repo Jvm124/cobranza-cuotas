@@ -1,0 +1,47 @@
+"""Datos inventados y reloj fijo que comparten las pruebas."""
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+
+from cobranza.models import Ciclo, Estudiante, Modalidad
+
+# El calendario de ejemplo de docs/PLAN.md.
+CALENDARIO = [
+    (Modalidad.CUOTAS, 1, date(2027, 2, 26), Decimal(700)),
+    (Modalidad.CUOTAS, 2, date(2027, 3, 31), Decimal(500)),
+    (Modalidad.CUOTAS, 3, date(2027, 4, 30), Decimal(500)),
+    (Modalidad.CUOTAS, 4, date(2027, 5, 31), Decimal(500)),
+    (Modalidad.CUOTAS, 5, date(2027, 6, 30), Decimal(500)),
+    (Modalidad.CONTADO, 1, date(2027, 2, 26), Decimal(2700)),
+]
+
+
+def crear_ciclo(nombre='2027-1'):
+    ciclo = Ciclo.objects.create(nombre=nombre)
+    for modalidad, numero, vencimiento, monto in CALENDARIO:
+        ciclo.calendario.create(
+            modalidad=modalidad, numero=numero, vencimiento=vencimiento, monto=monto
+        )
+    return ciclo
+
+
+def crear_luis():
+    return Estudiante.objects.create(documento='01234567', nombres='Luis', apellidos='Pérez')
+
+
+def crear_usuario(nombre, *permisos):
+    usuario = get_user_model().objects.create_user(username=nombre, is_staff=True)
+    usuario.user_permissions.set(Permission.objects.filter(codename__in=permisos))
+    return usuario
+
+
+def reloj_en(*momento):
+    """Fija la fecha y la hora de Lima. Sin esto, las pruebas fallarían al pasar esa fecha."""
+    ahora = datetime(*momento, tzinfo=ZoneInfo('America/Lima'))
+    # Django guarda y devuelve la hora en UTC, como lo hace timezone.now().
+    return patch('django.utils.timezone.now', return_value=ahora.astimezone(UTC))

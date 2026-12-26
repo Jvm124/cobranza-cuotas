@@ -1,7 +1,15 @@
 from django.contrib import admin
 
 from .forms import CalendarioFormSet
-from .models import CALENDARIO_COMPLETO, Ciclo, CuotaCiclo, Estudiante
+from .models import (
+    CALENDARIO_COMPLETO,
+    Ciclo,
+    Cuota,
+    CuotaCiclo,
+    EstadoMatricula,
+    Estudiante,
+    Matricula,
+)
 
 
 @admin.register(Estudiante)
@@ -32,3 +40,49 @@ class CicloAdmin(admin.ModelAdmin):
             {'modalidad': modalidad, 'numero': numero} for modalidad, numero in CALENDARIO_COMPLETO
         ]
         return argumentos
+
+    def has_change_permission(self, request, obj=None):
+        """RN-13: un ciclo con inscritos solo se puede ver."""
+        if obj and obj.tiene_inscritos():
+            return False
+        return super().has_change_permission(request, obj)
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj and obj.tiene_inscritos():
+            fieldsets[0][1]['description'] = (
+                'Este ciclo ya tiene inscritos: su calendario y su mora no se pueden cambiar'
+            )
+        return fieldsets
+
+
+class CuotaInline(admin.TabularInline):
+    model = Cuota
+    ordering = ['numero']
+
+
+@admin.register(Matricula)
+class MatriculaAdmin(admin.ModelAdmin):
+    """Solo para ver: inscribir y cancelar tienen sus propias pantallas."""
+
+    list_display = ['estudiante', 'ciclo', 'modalidad', 'estado', 'inscrita_el']
+    list_filter = ['ciclo', 'modalidad', 'estado']
+    list_select_related = ['estudiante', 'ciclo']
+    search_fields = ['estudiante__documento', 'estudiante__nombres', 'estudiante__apellidos']
+    ordering = ['-inscrita_el']
+    inlines = [CuotaInline]
+
+    def get_fields(self, request, obj=None):
+        campos = ['estudiante', 'ciclo', 'modalidad', 'estado', 'inscrita_por', 'inscrita_el']
+        if obj and obj.estado == EstadoMatricula.CANCELADA:
+            campos += ['cancelada_por', 'cancelada_el', 'motivo_cancelacion']
+        return campos
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

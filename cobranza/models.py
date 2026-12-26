@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
@@ -33,6 +34,10 @@ class Ciclo(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    def tiene_inscritos(self):
+        """RN-13: las inscripciones canceladas no cuentan."""
+        return self.matriculas.exclude(estado=EstadoMatricula.CANCELADA).exists()
 
 
 class Modalidad(models.TextChoices):
@@ -74,3 +79,92 @@ class CuotaCiclo(models.Model):
 
     def __str__(self):
         return f'{self.ciclo}, {self.get_modalidad_display()}, cuota {self.numero}'
+
+
+YA_INSCRITO = 'Este estudiante ya está inscrito en este ciclo'
+FALTA_EL_MOTIVO = 'Escribe el motivo de la cancelación'
+
+
+class EstadoMatricula(models.TextChoices):
+    INSCRITA = 'inscrita', 'Inscrita'
+    CANCELADA = 'cancelada', 'Cancelada'
+    RETIRADA = 'retirada', 'Retirada'
+
+
+class Matricula(models.Model):
+    estudiante = models.ForeignKey(Estudiante, on_delete=models.PROTECT, related_name='matriculas')
+    ciclo = models.ForeignKey(Ciclo, on_delete=models.PROTECT, related_name='matriculas')
+    modalidad = models.CharField(max_length=10, choices=Modalidad)
+    estado = models.CharField(
+        max_length=10,
+        choices=EstadoMatricula,
+        default=EstadoMatricula.INSCRITA,
+    )
+    inscrita_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='inscripciones_hechas',
+    )
+    inscrita_el = models.DateTimeField(auto_now_add=True)
+    cancelada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='cancelaciones_hechas',
+    )
+    cancelada_el = models.DateTimeField(null=True, blank=True)
+    motivo_cancelacion = models.CharField(
+        'motivo de la cancelación',
+        max_length=200,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = 'matrícula'
+        constraints = [
+            # RN-01: una inscripción cancelada no impide inscribirse otra vez.
+            models.UniqueConstraint(
+                fields=['estudiante', 'ciclo'],
+                condition=~models.Q(estado=EstadoMatricula.CANCELADA),
+                name='matricula_sin_repetir',
+                violation_error_message=YA_INSCRITO,
+            ),
+            # RN-14: una cancelada siempre dice por qué, quién y cuándo.
+            models.CheckConstraint(
+                condition=~models.Q(estado=EstadoMatricula.CANCELADA)
+                | (
+                    ~models.Q(motivo_cancelacion='')
+                    & models.Q(cancelada_por__isnull=False, cancelada_el__isnull=False)
+                ),
+                name='matricula_cancelada_con_motivo',
+                violation_error_message=FALTA_EL_MOTIVO,
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.estudiante}, ciclo {self.ciclo}'
+
+
+class Cuota(models.Model):
+    matricula = models.ForeignKey(
+        Matricula,
+        on_delete=models.PROTECT,
+        related_name='cuotas',
+        verbose_name='matrícula',
+    )
+    numero = models.PositiveSmallIntegerField('número')
+    vencimiento = models.DateField()
+    monto = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['matricula', 'numero'], name='cuota_sin_repetir'),
+        ]
+
+    def __str__(self):
+        return f'{self.matricula}, cuota {self.numero}'
