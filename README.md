@@ -1,5 +1,7 @@
 # Cobranza de Cuotas
 
+[![Pruebas](https://github.com/Jvm124/cobranza-cuotas/actions/workflows/pruebas.yml/badge.svg)](https://github.com/Jvm124/cobranza-cuotas/actions/workflows/pruebas.yml)
+
 Aplicación web para el personal de un instituto pequeño que cobra sus cuotas por el banco.
 
 Antes anotaban los pagos en Excel. Para saber quién debía, revisaban fila por fila, y algunos pagos se olvidaban o se anotaban dos veces. Con esta aplicación podrán registrar los pagos de cada estudiante y ver cuánto debe, cuánta mora tiene y si está en riesgo por sus atrasos.
@@ -73,4 +75,5 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python manage.py makemigrations --check
 ```
 
-Las pruebas usan una base aparte, `test_cobranza`, que Django crea y borra.
+Las pruebas usan una base aparte, `test_cobranza`, que Django crea y borra. GitHub corre estos
+tres controles en cada pull request.
