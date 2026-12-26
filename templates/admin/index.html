@@ -1,0 +1,15 @@
+{% extends 'admin/index.html' %}
+
+{% block content %}
+<div id="content-main">
+  {% if perms.cobranza.add_matricula %}
+  <div class="module">
+    <table style="width: 100%">
+      <caption>Acciones</caption>
+      <tr><th scope="row"><a href="{% url 'inscribir' %}">Inscribir a un estudiante</a></th></tr>
+    </table>
+  </div>
+  {% endif %}
+  {% include 'admin/app_list.html' with app_list=app_list show_changelinks=True %}
+</div>
+{% endblock %}

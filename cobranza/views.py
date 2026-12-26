@@ -25,6 +25,7 @@ def ejecutar(formulario, accion, **datos):
         return None
 
 
+@permission_required('cobranza.view_estudiante', raise_exception=True)
 def lista_estudiantes(request):
     estudiantes = Estudiante.objects.order_by('apellidos', 'nombres')
     return mostrar(request, 'cobranza/estudiantes.html', 'Estudiantes', estudiantes=estudiantes)

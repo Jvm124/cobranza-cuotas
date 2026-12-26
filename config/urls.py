@@ -16,8 +16,15 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
+
+admin.site.site_header = 'Cobranza de Cuotas'
+admin.site.site_title = 'Cobranza de Cuotas'
+admin.site.index_title = 'Inicio'
+admin.site.site_url = None  # «Ver el sitio» llevaría a este mismo panel
 
 urlpatterns = [
+    path('', RedirectView.as_view(pattern_name='admin:index')),
     path('admin/', admin.site.urls),
     path('', include('cobranza.urls')),
 ]

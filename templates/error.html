@@ -1,0 +1,24 @@
+{# No usa la base de datos ni otros archivos, para que se vea aunque algo esté fallando. #}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cobranza de Cuotas</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; }
+    header { padding: 1rem 2rem; background: #417690; color: #f5dd5d; font-size: 1.25rem; }
+    main { max-width: 36rem; padding: 2rem; }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <header>Cobranza de Cuotas</header>
+  <main>
+    <h1>{% block titulo %}{% endblock %}</h1>
+    <p>{% block texto %}{% endblock %}</p>
+    <p><a href="/">Volver al inicio</a></p>
+  </main>
+</body>
+</html>

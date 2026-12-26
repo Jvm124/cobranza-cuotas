@@ -6,7 +6,8 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
+from django.test import override_settings
 from django.utils import timezone
 
 from cobranza import servicios
@@ -21,6 +22,12 @@ CALENDARIO = [
     (Modalidad.CUOTAS, 5, date(2027, 6, 30), Decimal(500)),
     (Modalidad.CONTADO, 1, date(2027, 2, 26), Decimal(2700)),
 ]
+
+
+# Cifrar una clave es lento a propósito. Las pruebas con muchas claves usan un método rápido.
+claves_rapidas = override_settings(
+    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher']
+)
 
 
 def crear_ciclo(nombre='2027-1'):
@@ -42,7 +49,13 @@ def crear_usuario(nombre, *permisos):
     return usuario
 
 
-def pagar(matricula, numero, monto, operacion='00123456', fecha=None, confirmado=False):
+def crear_con_rol(nombre, rol):
+    usuario = crear_usuario(nombre)
+    usuario.groups.add(Group.objects.get(name=rol))
+    return usuario
+
+
+def pagar(matricula, numero, monto, operacion='00123456', fecha=None, confirmado=None):
     return servicios.registrar_pago(
         cuota=matricula.cuotas.get(numero=numero),
         operacion=operacion,

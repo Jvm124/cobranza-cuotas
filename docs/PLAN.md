@@ -1,6 +1,6 @@
 # Plan: Cobranza de Cuotas
 
-Plan aprobado el 23/12/2026. Etapa actual: 4.
+Plan aprobado el 23/12/2026. Etapa actual: 5.
 Al terminar cada etapa se actualizan las secciones 7 y 8.
 
 ## 1. Qué es
@@ -56,10 +56,12 @@ estudiante no se inscribe dos veces en el mismo ciclo, salvo que la inscripción
 esté cancelada.
 
 Se inscribe hasta el día en que vence la cuota 1, incluido. Después solo puede hacerlo
-administración, con un motivo: por ejemplo, si un error se descubrió tarde.
+administración, con un motivo: por ejemplo, si un error se descubrió tarde. Los vencimientos
+no cambian, así que la cuota 1 solo se completa con depósitos hechos a tiempo (RN-09).
 
 - Mensajes: «Este estudiante ya está inscrito en este ciclo». «La cuota 1 venció el
-  26/02/2027. Ya no se puede inscribir en este ciclo».
+  26/02/2027. Ya no se puede inscribir en este ciclo». «La cuota 1 venció el 26/02/2027.
+  Para inscribir fuera de fecha, escribe el motivo».
 
 ### RN-02. Atraso
 
@@ -70,7 +72,8 @@ el estudiante completó la cuota 1. Se calcula al consultar y no se guarda.
 
 Se acepta un pago incompleto. Se anota el mismo monto que recibió el banco y se reparte en
 este orden: la cuota, la mora pendiente de esa matrícula y, si sobra, por devolver. Si algo
-va a quedar por devolver, la pantalla avisa y pide confirmar antes de guardar.
+va a quedar por devolver, la pantalla avisa cuánto y pide confirmar ese monto antes de
+guardar. Si el monto cambia, pregunta otra vez.
 
 Las cuotas se pagan en orden: no se anota un pago de la 3 si la 2 todavía tiene saldo. La
 fecha del pago es de hoy o antes, y de hace menos de un año. Una inscripción cancelada no
@@ -247,6 +250,7 @@ con el mismo marco del panel.
 | ----------------------------------------- | -------------- | -------------------------- | ------------------- |
 | Registrar y corregir estudiantes          | Los dos roles  | —                          | Panel               |
 | Crear ciclos, con su calendario y su mora | Administración | RN-10, RN-13               | Panel               |
+| Borrar estudiantes o ciclos sin uso       | Administración | —                          | Panel               |
 | Ver matrículas, cuotas y pagos            | Los dos roles  | —                          | Panel, solo lectura |
 | Inscribir                                 | Los dos roles  | RN-01, RN-11               | Pantalla propia     |
 | Inscribir fuera de fecha                  | Administración | RN-01                      | Pantalla propia     |
@@ -259,6 +263,10 @@ con el mismo marco del panel.
 | Cerrar la matrícula                       | Administración | RN-09                      | Pantalla propia     |
 | Marcar una devolución                     | Administración | RN-12                      | Pantalla propia     |
 | Crear y suspender cuentas                 | Administración | —                          | Panel               |
+| Cambiar el rol o la clave de otra persona | Administración | —                          | Panel               |
+
+Sin uso quiere decir que nunca tuvo una inscripción, ni siquiera cancelada: por ejemplo, una
+ficha repetida con el DNI mal escrito.
 
 - **Analista ve al entrar:** estudiantes, ciclos (solo para ver), inscribir, matrículas,
   pagos, deudas y conciliación.
@@ -268,10 +276,10 @@ con el mismo marco del panel.
 ## 6. Arquitectura
 
     config/         settings.py (configuración), urls.py (rutas) y formats/ (decimales con punto)
-    usuarios/       las cuentas del personal y los roles
+    usuarios/       las cuentas del personal y roles.py, con los permisos de cada rol
     cobranza/       estudiante, ciclo, matrícula, cuota y pago
     conciliacion/   el archivo del banco y la comparación
-    templates/      las plantillas HTML; admin/ agrega botones a las páginas del panel
+    templates/      las plantillas HTML y las páginas de error; admin/ agrega botones al panel
     docs/           PLAN.md, adr/ (decisiones) y problemas/ (errores resueltos)
 
 Archivos de una app, según lo que necesite:
@@ -299,11 +307,17 @@ Archivos de una app, según lo que necesite:
 
 **Seguridad**
 
-- Todo pide iniciar sesión. Cada rol es un grupo y cada pantalla dice qué permiso exige.
+- Todo pide iniciar sesión, y cada pantalla dice qué permiso exige.
+- Cada rol es un grupo. Sus permisos están en `usuarios/roles.py` y se aplican con `migrate`:
+  en el panel no se editan.
 - Quién hizo algo sale de la sesión, nunca del formulario.
-- Administración no puede convertir a nadie en superusuario, tampoco a sí misma.
+- Administración no puede convertir a nadie en superusuario, tampoco a sí misma. No ve las
+  cuentas de los superusuarios ni les cambia la clave.
+- Nadie se suspende ni se cambia el rol a sí mismo: lo hace otra persona.
+- Una cuenta se suspende, pero no se borra. Al suspenderla, su sesión termina en el momento.
 - El panel no permite editar ni borrar pagos, tampoco al superusuario.
-- Tras 5 intentos fallidos, el login se bloquea 15 minutos.
+- Tras 5 intentos fallidos seguidos, esa cuenta se bloquea 15 minutos en cualquier
+  computadora. Insistir no alarga el bloqueo, y las demás cuentas siguen entrando.
 - Las claves van en `.env`, con nombres que empiezan en `COBRANZA_`. Nunca en Git.
 
 **Errores y fechas**
@@ -325,15 +339,14 @@ Archivos de una app, según lo que necesite:
 | 1   | Esqueleto                      | Entro al panel, registro a Luis y lo veo también en una pantalla propia | —                          | Terminada |
 | 2   | Ciclos e inscripción           | Inscribo a Luis y aparecen sus cuotas. GitHub corre las pruebas         | RN-01, RN-13, RN-14        | Terminada |
 | 3   | Pagos                          | Anoto S/ 300 de una cuota de S/ 500, faltan S/ 200, y anulo un pago     | RN-03, RN-04, RN-05, RN-09 | Terminada |
-| 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | —                          | Pendiente |
+| 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | RN-01                      | Terminada |
 | 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Pendiente |
 | 6   | Cierre, retiros y devoluciones | Cierro la matrícula y quien no completó la cuota 1 queda cancelado      | RN-07, RN-09, RN-12        | Pendiente |
 | 7   | Conciliación                   | Subo el archivo del banco y veo qué coincide y qué no                   | RN-08                      | Pendiente |
 | 8   | Entrega                        | Otra persona lo arranca siguiendo el README                             | —                          | Pendiente |
 
-Tres reglas se completan en una etapa posterior:
+Dos reglas se completan en una etapa posterior:
 
-- **RN-01:** inscribir fuera de fecha se agrega en la etapa 4, con los roles.
 - **RN-03:** repartir una parte a la mora se agrega en la etapa 5.
 - **RN-09:** cerrar la matrícula se agrega en la etapa 6.
 
@@ -342,6 +355,8 @@ Tres reglas se completan en una etapa posterior:
 - **Etapa 6:** qué fechas de retiro se aceptan. Qué se hace con un depósito que llega después
   de cancelar la inscripción.
 - **Etapa 7:** qué hacer si la operación coincide, pero la fecha no.
+- **Etapa 8:** cómo entregar los estilos del panel con `COBRANZA_DEBUG=False`. Django solo
+  los entrega en desarrollo.
 
 ## 9. Decisiones y motivos
 
@@ -358,7 +373,8 @@ Tres reglas se completan en una etapa posterior:
 - **El número de operación solo lleva números.** Así, «0012 3456» y «00123456» no entran como
   dos pagos distintos.
 - **Lo que sobra se confirma antes de guardar.** Puede ser un monto mal escrito, y corregirlo
-  después obliga a anular el pago.
+  después obliga a anular el pago. Se confirma el monto y no un «sí»: una casilla marcada
+  antes no vale para otro monto.
 - **Al anular un pago, los demás no cambian.** Un pago guardado nunca se edita. Límite
   conocido: si a otro pago de esa cuota le sobró dinero, sigue por devolver aunque la cuota
   vuelva a tener saldo. Para usarlo, ese pago también se anula y se anota otra vez.
@@ -382,3 +398,14 @@ Tres reglas se completan en una etapa posterior:
   inscripciones y repetirlas.
 - **Fuera de fecha inscribe solo administración.** Sin esa salida, un error del personal
   descubierto tarde dejaría al estudiante fuera del ciclo.
+- **Los permisos de cada rol están en el código.** Así son iguales en todas las computadoras,
+  cada cambio queda en Git y hay pruebas que los revisan.
+- **Una cuenta se suspende y no se borra.** Cada inscripción y cada pago guarda quién lo hizo.
+- **Nadie se suspende ni se cambia el rol a sí mismo.** Si la única persona de administración
+  lo hiciera por error, solo el superusuario podría arreglarlo.
+- **Se bloquea la cuenta y no la red.** En una oficina todos comparten la red, y los errores de
+  una persona dejarían a las demás sin entrar. Límites conocidos: alguien puede bloquear a
+  propósito la cuenta de otra persona, y probar una misma clave común en muchas cuentas no
+  bloquea ninguna. Por eso `settings.py` apaga el aviso `axes.W006`, que pide sumar la red.
+- **Administración escribe la primera clave de cada cuenta.** El proyecto no envía correos.
+  Límite conocido: conoce esa clave hasta que la persona la cambia.

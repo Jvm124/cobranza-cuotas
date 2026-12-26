@@ -24,6 +24,13 @@ class InscribirForm(forms.Form):
         choices=Modalidad,
         widget=forms.RadioSelect(attrs={'class': 'radiolist'}),
     )
+    motivo = forms.CharField(max_length=200, required=False, widget=forms.HiddenInput)
+
+    def add_error(self, field, error):
+        """El motivo solo se muestra cuando hace falta: al inscribir fuera de fecha."""
+        super().add_error(field, error)
+        if getattr(error, 'code', None) == 'motivo' or self.data.get('motivo'):
+            self.fields['motivo'].widget = forms.TextInput({'class': 'vTextField'})
 
 
 class MotivoForm(forms.Form):
@@ -55,7 +62,7 @@ class RegistrarPagoForm(forms.Form):
         widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
     )
     monto = forms.DecimalField(label='Monto en soles', max_digits=7, decimal_places=2)
-    confirmado = forms.BooleanField(
+    confirmado = forms.DecimalField(
         label='Registrar de todos modos',
         required=False,
         widget=forms.HiddenInput,
@@ -68,10 +75,16 @@ class RegistrarPagoForm(forms.Form):
         self.fields['cuota'].initial = cuotas.filter(saldo__gt=0).first()
 
     def add_error(self, field, error):
-        """Muestra la casilla para confirmar solo cuando el servicio la pide."""
+        """Muestra la casilla cuando el servicio pide confirmar. Su valor es lo que sobra.
+
+        Así se acepta un monto y no un «sí»: si el monto cambia, vuelve a preguntar.
+        """
         super().add_error(field, error)
         if getattr(error, 'code', None) == 'confirmar':
-            self.fields['confirmado'].widget = forms.CheckboxInput()
+            self.data = self.data.copy()
+            self.data.pop('confirmado', None)
+            casilla = forms.CheckboxInput({'value': error.params['sobra']})
+            self.fields['confirmado'].widget = casilla
 
 
 class CalendarioFormSet(forms.BaseInlineFormSet):
