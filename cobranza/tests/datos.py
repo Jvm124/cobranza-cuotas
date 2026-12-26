@@ -7,7 +7,9 @@ from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.utils import timezone
 
+from cobranza import servicios
 from cobranza.models import Ciclo, Estudiante, Modalidad
 
 # El calendario de ejemplo de docs/PLAN.md.
@@ -38,6 +40,17 @@ def crear_usuario(nombre, *permisos):
     usuario = get_user_model().objects.create_user(username=nombre, is_staff=True)
     usuario.user_permissions.set(Permission.objects.filter(codename__in=permisos))
     return usuario
+
+
+def pagar(matricula, numero, monto, operacion='00123456', fecha=None, confirmado=False):
+    return servicios.registrar_pago(
+        cuota=matricula.cuotas.get(numero=numero),
+        operacion=operacion,
+        fecha=fecha or timezone.localdate(),
+        monto=Decimal(monto),
+        usuario=matricula.inscrita_por,
+        confirmado=confirmado,
+    )
 
 
 def reloj_en(*momento):

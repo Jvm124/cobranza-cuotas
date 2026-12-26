@@ -9,13 +9,21 @@
   {% csrf_token %}
   {{ formulario.non_field_errors }}
   <fieldset class="module aligned">
-    {% for campo in formulario %}
+    {% for campo in formulario.visible_fields %}
     <div class="form-row{% if campo.errors %} errors{% endif %}">
       {{ campo.errors }}
+      {% if campo.widget_type == 'checkbox' %}
+      <div class="flex-container checkbox-row">
+        {{ campo }}
+        <label class="vCheckboxLabel" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+      </div>
+      {% else %}
       <div class="flex-container">{{ campo.label_tag }} {{ campo }}</div>
+      {% endif %}
     </div>
     {% endfor %}
   </fieldset>
+  {% for campo in formulario.hidden_fields %}{{ campo }}{% endfor %}
   <div class="submit-row">
     <input type="submit" class="default" value="{% block boton %}Guardar{% endblock %}">
     {% block volver %}{% endblock %}

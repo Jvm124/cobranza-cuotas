@@ -1,0 +1,14 @@
+{% extends 'cobranza/formulario.html' %}
+
+{% block resumen %}
+<p>
+  Pago de <strong>{{ matricula.estudiante }}</strong> en el ciclo {{ matricula.ciclo }},
+  {{ matricula.get_modalidad_display|lower }}. Anota el mismo monto que recibió el banco.
+</p>
+{% endblock %}
+
+{% block boton %}Registrar pago{% endblock %}
+
+{% block volver %}
+<a class="closelink" href="{% url 'admin:cobranza_matricula_change' matricula.pk %}">Volver</a>
+{% endblock %}

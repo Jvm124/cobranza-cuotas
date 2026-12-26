@@ -10,4 +10,6 @@ urlpatterns = [
         views.cancelar_inscripcion,
         name='cancelar_inscripcion',
     ),
+    path('matriculas/<int:pk>/pagar/', views.registrar_pago, name='registrar_pago'),
+    path('pagos/<int:pk>/anular/', views.anular_pago, name='anular_pago'),
 ]

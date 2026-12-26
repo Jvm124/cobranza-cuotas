@@ -1,7 +1,44 @@
 {% extends 'admin/change_form.html' %}
 
 {% block object-tools-items %}
+{% if original.estado != 'cancelada' and perms.cobranza.add_pago %}
+<li><a class="addlink" href="{% url 'registrar_pago' original.pk %}">Registrar pago</a></li>
+{% endif %}
 {% if original.estado == 'inscrita' and perms.cobranza.change_matricula %}
 <li><a href="{% url 'cancelar_inscripcion' original.pk %}">Cancelar inscripción</a></li>
+{% endif %}
+{% endblock %}
+
+{% block after_related_objects %}
+{% if perms.cobranza.view_pago %}
+<div class="inline-group">
+  <div class="tabular inline-related">
+    <fieldset class="module">
+      <h2 class="inline-heading">Pagos</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Operación</th><th>Cuota</th><th>Fecha</th>
+            <th>Monto</th><th>Por devolver</th><th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pago in original.pagos %}
+          <tr>
+            <td><a href="{% url 'admin:cobranza_pago_change' pago.pk %}">{{ pago.operacion }}</a></td>
+            <td>{{ pago.cuota.numero }}</td>
+            <td>{{ pago.fecha }}</td>
+            <td>{{ pago.monto }}</td>
+            <td>{{ pago.por_devolver }}</td>
+            <td>{{ pago.get_estado_display }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6">Todavía no tiene pagos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </fieldset>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

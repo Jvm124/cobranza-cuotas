@@ -82,7 +82,6 @@ class CuotaCiclo(models.Model):
 
 
 YA_INSCRITO = 'Este estudiante ya está inscrito en este ciclo'
-FALTA_EL_MOTIVO = 'Escribe el motivo de la cancelación'
 
 
 class EstadoMatricula(models.TextChoices):
@@ -138,12 +137,27 @@ class Matricula(models.Model):
                     & models.Q(cancelada_por__isnull=False, cancelada_el__isnull=False)
                 ),
                 name='matricula_cancelada_con_motivo',
-                violation_error_message=FALTA_EL_MOTIVO,
+                violation_error_message='Escribe el motivo de la cancelación',
             ),
         ]
 
     def __str__(self):
         return f'{self.estudiante}, ciclo {self.ciclo}'
+
+    def pagos(self):
+        pagos = Pago.objects.filter(cuota__matricula=self)
+        return pagos.select_related('cuota').order_by('fecha', 'pk')
+
+
+class CuotaQuerySet(models.QuerySet):
+    def con_saldo(self):
+        """Agrega a cada cuota lo pagado y lo que falta. Los pagos anulados no cuentan."""
+        pagado = models.Sum(
+            models.F('pagos__monto') - models.F('pagos__por_devolver'),
+            filter=models.Q(pagos__estado=EstadoPago.VIGENTE),
+            default=Decimal('0.00'),
+        )
+        return self.annotate(pagado=pagado, saldo=models.F('monto') - models.F('pagado'))
 
 
 class Cuota(models.Model):
@@ -161,6 +175,8 @@ class Cuota(models.Model):
         validators=[MinValueValidator(Decimal('0.01'))],
     )
 
+    objects = CuotaQuerySet.as_manager()
+
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=['matricula', 'numero'], name='cuota_sin_repetir'),
@@ -168,3 +184,78 @@ class Cuota(models.Model):
 
     def __str__(self):
         return f'{self.matricula}, cuota {self.numero}'
+
+
+OPERACION_REPETIDA = 'Ese número de operación ya está registrado'
+MONTO_CERO = 'El monto debe ser mayor que cero'
+
+
+class EstadoPago(models.TextChoices):
+    VIGENTE = 'vigente', 'Vigente'
+    ANULADO = 'anulado', 'Anulado'
+
+
+class Pago(models.Model):
+    cuota = models.ForeignKey(Cuota, on_delete=models.PROTECT, related_name='pagos')
+    # Texto, para no perder los ceros de adelante.
+    operacion = models.CharField(
+        'número de operación',
+        max_length=20,
+        validators=[RegexValidator(r'^[0-9]+$', 'El número de operación solo lleva números')],
+    )
+    fecha = models.DateField('fecha del pago')
+    monto = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'), MONTO_CERO)],
+    )
+    por_devolver = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    estado = models.CharField(max_length=10, choices=EstadoPago, default=EstadoPago.VIGENTE)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='pagos_registrados',
+    )
+    registrado_el = models.DateTimeField(auto_now_add=True)
+    anulado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='pagos_anulados',
+    )
+    anulado_el = models.DateTimeField(null=True, blank=True)
+    motivo_anulacion = models.CharField('motivo de la anulación', max_length=200, blank=True)
+
+    class Meta:
+        constraints = [
+            # RN-04: el número de un pago anulado se puede volver a usar.
+            models.UniqueConstraint(
+                fields=['operacion'],
+                condition=models.Q(estado=EstadoPago.VIGENTE),
+                name='pago_operacion_sin_repetir',
+                violation_error_message=OPERACION_REPETIDA,
+            ),
+            models.CheckConstraint(
+                condition=models.Q(monto__gt=0),
+                name='pago_monto_mayor_que_cero',
+                violation_error_message=MONTO_CERO,
+            ),
+            models.CheckConstraint(
+                condition=models.Q(por_devolver__gte=0, por_devolver__lte=models.F('monto')),
+                name='pago_partes_dentro_del_monto',
+            ),
+            # RN-05: un anulado siempre dice por qué, quién y cuándo.
+            models.CheckConstraint(
+                condition=~models.Q(estado=EstadoPago.ANULADO)
+                | (
+                    ~models.Q(motivo_anulacion='')
+                    & models.Q(anulado_por__isnull=False, anulado_el__isnull=False)
+                ),
+                name='pago_anulado_con_motivo',
+                violation_error_message='Escribe el motivo de la anulación',
+            ),
+        ]
+
+    def __str__(self):
+        return f'Operación {self.operacion}'

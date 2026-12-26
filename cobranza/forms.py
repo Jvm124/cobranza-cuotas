@@ -2,7 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.text import get_text_list
 
-from .models import CALENDARIO_COMPLETO, FALTA_EL_MOTIVO, Ciclo, Estudiante, Modalidad
+from .models import CALENDARIO_COMPLETO, Ciclo, Cuota, Estudiante, Modalidad
 
 
 class InscribirForm(forms.Form):
@@ -26,12 +26,52 @@ class InscribirForm(forms.Form):
     )
 
 
-class CancelarInscripcionForm(forms.Form):
+class MotivoForm(forms.Form):
+    """Para cancelar una inscripción o anular un pago."""
+
+    # No es obligatorio aquí: si falta, el mensaje lo da la regla de cada modelo.
     motivo = forms.CharField(
         max_length=200,
-        widget=forms.TextInput(attrs={'class': 'vTextField'}),
-        error_messages={'required': FALTA_EL_MOTIVO},
+        required=False,
+        widget=forms.TextInput(attrs={'class': 'vTextField', 'required': True}),
     )
+
+
+class CuotaField(forms.ModelChoiceField):
+    def label_from_instance(self, cuota):
+        falta = f'faltan S/ {cuota.saldo}' if cuota.saldo else 'completa'
+        return f'Cuota {cuota.numero}, vence el {cuota.vencimiento:%d/%m/%Y}: {falta}'
+
+
+class RegistrarPagoForm(forms.Form):
+    cuota = CuotaField(Cuota.objects.none(), empty_label=None)
+    operacion = forms.CharField(
+        label='Número de operación',
+        max_length=20,
+        widget=forms.TextInput(attrs={'inputmode': 'numeric'}),
+    )
+    fecha = forms.DateField(
+        label='Fecha del pago',
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+    )
+    monto = forms.DecimalField(label='Monto en soles', max_digits=7, decimal_places=2)
+    confirmado = forms.BooleanField(
+        label='Registrar de todos modos',
+        required=False,
+        widget=forms.HiddenInput,
+    )
+
+    def __init__(self, matricula, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        cuotas = matricula.cuotas.con_saldo().order_by('numero')
+        self.fields['cuota'].queryset = cuotas
+        self.fields['cuota'].initial = cuotas.filter(saldo__gt=0).first()
+
+    def add_error(self, field, error):
+        """Muestra la casilla para confirmar solo cuando el servicio la pide."""
+        super().add_error(field, error)
+        if getattr(error, 'code', None) == 'confirmar':
+            self.fields['confirmado'].widget = forms.CheckboxInput()
 
 
 class CalendarioFormSet(forms.BaseInlineFormSet):
