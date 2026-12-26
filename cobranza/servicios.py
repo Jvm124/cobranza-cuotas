@@ -1,10 +1,20 @@
 """Las acciones de cobranza. Aquí se cumplen las reglas; las vistas solo las llaman."""
 
+from datetime import timedelta
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import YA_INSCRITO, EstadoMatricula, Matricula
+from .models import (
+    OPERACION_REPETIDA,
+    YA_INSCRITO,
+    EstadoMatricula,
+    EstadoPago,
+    Matricula,
+    Pago,
+)
 
 
 def inscribir(estudiante, ciclo, modalidad, usuario):
@@ -46,6 +56,8 @@ def cancelar_inscripcion(matricula, motivo, usuario):
     if matricula.estado != EstadoMatricula.INSCRITA:
         estado = matricula.get_estado_display().lower()
         raise ValidationError(f'Esta inscripción ya está {estado}')
+    if matricula.pagos().filter(estado=EstadoPago.VIGENTE).exists():
+        raise ValidationError('Esta inscripción tiene pagos: anúlalos primero')
 
     matricula.estado = EstadoMatricula.CANCELADA
     matricula.motivo_cancelacion = motivo.strip()
@@ -54,3 +66,71 @@ def cancelar_inscripcion(matricula, motivo, usuario):
     matricula.full_clean()
     matricula.save()
     return matricula
+
+
+def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=False):
+    """RN-03: anota un depósito. Lo que no entra en la cuota queda por devolver."""
+    revisar_fecha(fecha)
+    try:
+        with transaction.atomic():
+            # La matrícula queda bloqueada: dos pagos a la vez no usan el mismo saldo.
+            matricula = Matricula.objects.select_for_update().get(pk=cuota.matricula_id)
+            if matricula.estado == EstadoMatricula.CANCELADA:
+                raise ValidationError('Esta inscripción está cancelada: no recibe pagos')
+
+            cuotas = matricula.cuotas.con_saldo().order_by('numero')
+            anterior = cuotas.filter(numero__lt=cuota.numero, saldo__gt=0).first()
+            if anterior:
+                mensaje = f'La cuota {anterior.numero} todavía tiene saldo: anota primero ese pago'
+                raise ValidationError({'cuota': mensaje})
+
+            cuota = cuotas.get(pk=cuota.pk)
+            sobra, aviso = lo_que_sobra(cuota, fecha, monto)
+            pago = Pago(
+                cuota=cuota,
+                operacion=operacion,
+                fecha=fecha,
+                monto=monto,
+                por_devolver=sobra,
+                registrado_por=usuario,
+            )
+            pago.full_clean()
+            if sobra and not confirmado:
+                raise ValidationError(aviso, code='confirmar')
+            pago.save()
+    except IntegrityError as error:
+        # Otra persona anotó la misma operación en el mismo segundo.
+        raise ValidationError(OPERACION_REPETIDA) from error
+    return pago
+
+
+def revisar_fecha(fecha):
+    hoy = timezone.localdate()
+    if fecha > hoy:
+        raise ValidationError({'fecha': 'La fecha del pago no puede ser futura'})
+    if fecha <= hoy - timedelta(days=365):
+        raise ValidationError({'fecha': 'Ese pago es de hace un año o más: revisa el año'})
+
+
+def lo_que_sobra(cuota, fecha, monto):
+    """Devuelve la parte que queda por devolver y el aviso que se muestra."""
+    if cuota.numero == 1 and fecha > cuota.vencimiento:
+        return monto, 'La cuota 1 ya venció: este pago quedará por devolver'
+    sobra = max(monto - cuota.saldo, Decimal(0))
+    return sobra, f'Sobran S/ {sobra:.2f}: quedarán por devolver'
+
+
+@transaction.atomic
+def anular_pago(pago, motivo, usuario):
+    """RN-05: un pago no se edita ni se borra. Se anula con un motivo y no se deshace."""
+    pago = Pago.objects.select_for_update().get(pk=pago.pk)
+    if pago.estado == EstadoPago.ANULADO:
+        raise ValidationError('Este pago ya está anulado')
+
+    pago.estado = EstadoPago.ANULADO
+    pago.motivo_anulacion = motivo.strip()
+    pago.anulado_por = usuario
+    pago.anulado_el = timezone.now()
+    pago.full_clean()
+    pago.save()
+    return pago

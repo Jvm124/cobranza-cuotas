@@ -89,8 +89,9 @@ class PantallaInscribirTests(TestCase):
             respuesta, reverse('admin:cobranza_matricula_change', args=[matricula.pk])
         )
         self.assertContains(respuesta, 'Se inscribió a Pérez, Luis, ciclo 2027-1')
-        self.assertContains(respuesta, '700.00', count=1)
-        self.assertContains(respuesta, '500.00', count=4)
+        # Cada cuota muestra su monto y, como nadie pagó, el mismo saldo.
+        self.assertContains(respuesta, '700.00', count=2)
+        self.assertContains(respuesta, '500.00', count=8)
 
     def test_quien_inscribe_sale_de_la_sesion(self):
         self.enviar()

@@ -1,0 +1,14 @@
+{% extends 'cobranza/formulario.html' %}
+
+{% block resumen %}
+<p>
+  Vas a anular el pago de S/ {{ pago.monto }} con la operación <strong>{{ pago.operacion }}</strong>,
+  de {{ pago.cuota }}. No se puede deshacer.
+</p>
+{% endblock %}
+
+{% block boton %}Anular el pago{% endblock %}
+
+{% block volver %}
+<a class="closelink" href="{% url 'admin:cobranza_pago_change' pago.pk %}">Volver</a>
+{% endblock %}

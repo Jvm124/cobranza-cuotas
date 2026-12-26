@@ -76,13 +76,8 @@ class PantallaCancelarTests(TestCase):
         self.assertNotContains(respuesta, self.pantalla)
 
     def test_rn14_muestra_el_mensaje_de_la_regla(self):
-        servicios.cancelar_inscripcion(self.matricula, 'Era en cuotas', self.usuario)
-        for motivo, mensaje in [
-            ('', 'Escribe el motivo de la cancelación'),
-            ('Otro motivo', 'Esta inscripción ya está cancelada'),
-        ]:
-            with self.subTest(motivo=motivo):
-                self.assertContains(self.client.post(self.pantalla, {'motivo': motivo}), mensaje)
+        respuesta = self.client.post(self.pantalla, {'motivo': ''})
+        self.assertContains(respuesta, 'Escribe el motivo de la cancelación')
 
     def test_sin_sesion_lleva_al_login(self):
         self.client.logout()

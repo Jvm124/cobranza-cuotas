@@ -4,14 +4,25 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 
 from . import servicios
-from .forms import CancelarInscripcionForm, InscribirForm
-from .models import Ciclo, Estudiante, Matricula
+from .forms import InscribirForm, MotivoForm, RegistrarPagoForm
+from .models import Ciclo, Estudiante, Matricula, Pago
 
 
 def mostrar(request, plantilla, titulo, **datos):
     """Dibuja una pantalla propia con el marco del panel."""
     contexto = {**admin.site.each_context(request), 'title': titulo, **datos}
     return render(request, plantilla, contexto)
+
+
+def ejecutar(formulario, accion, **datos):
+    """Corre la acción si el formulario está bien. Si falla una regla, muestra su mensaje."""
+    if not formulario.is_valid():
+        return None
+    try:
+        return accion(**formulario.cleaned_data, **datos)
+    except ValidationError as error:
+        formulario.add_error(None, error)
+        return None
 
 
 def lista_estudiantes(request):
@@ -23,14 +34,10 @@ def lista_estudiantes(request):
 def inscribir(request):
     # Al abrir la página (GET) no llega nada y el formulario sale en blanco.
     formulario = InscribirForm(request.POST or None)
-    if formulario.is_valid():
-        try:
-            matricula = servicios.inscribir(**formulario.cleaned_data, usuario=request.user)
-        except ValidationError as error:
-            formulario.add_error(None, error)
-        else:
-            messages.success(request, f'Se inscribió a {matricula}')
-            return redirect('admin:cobranza_matricula_change', matricula.pk)
+    matricula = ejecutar(formulario, servicios.inscribir, usuario=request.user)
+    if matricula:
+        messages.success(request, f'Se inscribió a {matricula}')
+        return redirect('admin:cobranza_matricula_change', matricula.pk)
     return mostrar(
         request,
         'cobranza/inscribir.html',
@@ -43,21 +50,52 @@ def inscribir(request):
 @permission_required('cobranza.change_matricula', raise_exception=True)
 def cancelar_inscripcion(request, pk):
     matricula = get_object_or_404(Matricula, pk=pk)
-    formulario = CancelarInscripcionForm(request.POST or None)
-    if formulario.is_valid():
-        try:
-            servicios.cancelar_inscripcion(
-                matricula, **formulario.cleaned_data, usuario=request.user
-            )
-        except ValidationError as error:
-            formulario.add_error(None, error)
-        else:
-            messages.success(request, f'Se canceló la inscripción de {matricula}')
-            return redirect('admin:cobranza_matricula_change', pk)
+    formulario = MotivoForm(request.POST or None)
+    if ejecutar(
+        formulario, servicios.cancelar_inscripcion, matricula=matricula, usuario=request.user
+    ):
+        messages.success(request, f'Se canceló la inscripción de {matricula}')
+        return redirect('admin:cobranza_matricula_change', pk)
     return mostrar(
         request,
         'cobranza/cancelar_inscripcion.html',
         'Cancelar inscripción',
         formulario=formulario,
         matricula=matricula,
+    )
+
+
+@permission_required('cobranza.add_pago', raise_exception=True)
+def registrar_pago(request, pk):
+    matricula = get_object_or_404(Matricula, pk=pk)
+    formulario = RegistrarPagoForm(matricula, request.POST or None)
+    pago = ejecutar(formulario, servicios.registrar_pago, usuario=request.user)
+    if pago:
+        mensaje = f'Se anotó el pago de S/ {pago.monto:.2f} en la cuota {pago.cuota.numero}'
+        if pago.por_devolver:
+            mensaje += f'. Quedan S/ {pago.por_devolver:.2f} por devolver'
+        messages.success(request, mensaje)
+        return redirect('admin:cobranza_matricula_change', pk)
+    return mostrar(
+        request,
+        'cobranza/registrar_pago.html',
+        'Registrar pago',
+        formulario=formulario,
+        matricula=matricula,
+    )
+
+
+@permission_required('cobranza.change_pago', raise_exception=True)
+def anular_pago(request, pk):
+    pago = get_object_or_404(Pago, pk=pk)
+    formulario = MotivoForm(request.POST or None)
+    if ejecutar(formulario, servicios.anular_pago, pago=pago, usuario=request.user):
+        messages.success(request, f'Se anuló el pago con la operación {pago.operacion}')
+        return redirect('admin:cobranza_matricula_change', pago.cuota.matricula_id)
+    return mostrar(
+        request,
+        'cobranza/anular_pago.html',
+        'Anular pago',
+        formulario=formulario,
+        pago=pago,
     )

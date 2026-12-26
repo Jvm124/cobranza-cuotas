@@ -7,8 +7,10 @@ from .models import (
     Cuota,
     CuotaCiclo,
     EstadoMatricula,
+    EstadoPago,
     Estudiante,
     Matricula,
+    Pago,
 )
 
 
@@ -56,15 +58,37 @@ class CicloAdmin(admin.ModelAdmin):
         return fieldsets
 
 
+class SoloLecturaAdmin(admin.ModelAdmin):
+    """Para lo que solo cambia con servicios.py. Ni el superusuario lo edita en el panel."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 class CuotaInline(admin.TabularInline):
     model = Cuota
     ordering = ['numero']
+    fields = ['numero', 'vencimiento', 'monto', 'pagado', 'saldo']
+    readonly_fields = ['pagado', 'saldo']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).con_saldo()
+
+    def pagado(self, cuota):
+        return cuota.pagado
+
+    def saldo(self, cuota):
+        return cuota.saldo
 
 
 @admin.register(Matricula)
-class MatriculaAdmin(admin.ModelAdmin):
-    """Solo para ver: inscribir y cancelar tienen sus propias pantallas."""
-
+class MatriculaAdmin(SoloLecturaAdmin):
     list_display = ['estudiante', 'ciclo', 'modalidad', 'estado', 'inscrita_el']
     list_filter = ['ciclo', 'modalidad', 'estado']
     list_select_related = ['estudiante', 'ciclo']
@@ -78,11 +102,23 @@ class MatriculaAdmin(admin.ModelAdmin):
             campos += ['cancelada_por', 'cancelada_el', 'motivo_cancelacion']
         return campos
 
-    def has_add_permission(self, request):
-        return False
 
-    def has_change_permission(self, request, obj=None):
-        return False
+@admin.register(Pago)
+class PagoAdmin(SoloLecturaAdmin):
+    list_display = ['operacion', 'cuota', 'fecha', 'monto', 'por_devolver', 'estado']
+    list_filter = ['estado', 'fecha']
+    list_select_related = ['cuota__matricula__estudiante', 'cuota__matricula__ciclo']
+    search_fields = [
+        'operacion',
+        'cuota__matricula__estudiante__documento',
+        'cuota__matricula__estudiante__nombres',
+        'cuota__matricula__estudiante__apellidos',
+    ]
+    ordering = ['-fecha', '-pk']
 
-    def has_delete_permission(self, request, obj=None):
-        return False
+    def get_fields(self, request, obj=None):
+        campos = ['cuota', 'operacion', 'fecha', 'monto', 'por_devolver', 'estado']
+        campos += ['registrado_por', 'registrado_el']
+        if obj and obj.estado == EstadoPago.ANULADO:
+            campos += ['anulado_por', 'anulado_el', 'motivo_anulacion']
+        return campos

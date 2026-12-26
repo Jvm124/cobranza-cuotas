@@ -10,7 +10,7 @@ Es un proyecto de práctica. El instituto y todos los datos son inventados.
 
 ## Qué funciona hoy
 
-El proyecto avanza por etapas, y están terminadas 2 de 8:
+El proyecto avanza por etapas, y están terminadas 3 de 8:
 
 - El personal inicia sesión para entrar.
 - Registra estudiantes con su DNI, que debe tener 8 dígitos y no repetirse.
@@ -18,6 +18,8 @@ El proyecto avanza por etapas, y están terminadas 2 de 8:
 - Crea ciclos, como 2027-1, con su calendario de cuotas. No se guarda un calendario incompleto ni con vencimientos en desorden.
 - Inscribe a un estudiante con su DNI, en cuotas o al contado, y sus cuotas se crean solas.
 - Cancela una inscripción hecha por error, con un motivo. Queda quién la canceló y cuándo.
+- Anota los pagos hechos en el banco, completos o en partes, y ve cuánto falta de cada cuota. No se acepta dos veces el mismo número de operación.
+- Anula un pago mal anotado, con un motivo. Queda quién lo anuló y cuándo.
 
 Las reglas del negocio y las etapas que siguen están en [docs/PLAN.md](docs/PLAN.md).
 

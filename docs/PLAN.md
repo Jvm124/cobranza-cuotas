@@ -1,6 +1,6 @@
 # Plan: Cobranza de Cuotas
 
-Plan aprobado el 23/12/2026. Etapa actual: 3.
+Plan aprobado el 23/12/2026. Etapa actual: 4.
 Al terminar cada etapa se actualizan las secciones 7 y 8.
 
 ## 1. Qué es
@@ -69,24 +69,34 @@ el estudiante completó la cuota 1. Se calcula al consultar y no se guarda.
 ### RN-03. Reparto de un pago
 
 Se acepta un pago incompleto. Se anota el mismo monto que recibió el banco y se reparte en
-este orden: la cuota, la mora pendiente de esa matrícula y, si sobra, por devolver.
+este orden: la cuota, la mora pendiente de esa matrícula y, si sobra, por devolver. Si algo
+va a quedar por devolver, la pantalla avisa y pide confirmar antes de guardar.
+
+Las cuotas se pagan en orden: no se anota un pago de la 3 si la 2 todavía tiene saldo. La
+fecha del pago es de hoy o antes, y de hace menos de un año. Una inscripción cancelada no
+recibe pagos.
 
 - Ejemplo: Luis debe S/ 500 de la cuota 3 y S/ 0.50 de mora. Deposita S/ 600: S/ 500 van a
   la cuota, S/ 0.50 a la mora y S/ 99.50 quedan por devolver.
-- Mensajes: «El monto debe ser mayor que cero». «Sobran S/ 99.50: quedarán por devolver».
+- Mensajes: «El monto debe ser mayor que cero». «Sobran S/ 99.50: quedarán por devolver». «La
+  cuota 2 todavía tiene saldo: anota primero ese pago». «La fecha del pago no puede ser
+  futura». «Ese pago es de hace un año o más: revisa el año». «Esta inscripción está
+  cancelada: no recibe pagos».
 
 ### RN-04. Número de operación
 
 Cada pago es de una sola cuota y lleva el número de operación del banco. Ese número no se
-repite, salvo que el pago anterior esté anulado. Se guarda como texto, para no perder los
-ceros de adelante.
+repite, salvo que el pago anterior esté anulado. Solo lleva números y se guarda como texto,
+para no perder los ceros de adelante.
 
-- Mensaje: «Ese número de operación ya está registrado».
+- Mensajes: «Ese número de operación ya está registrado». «El número de operación solo lleva
+  números».
 
 ### RN-05. Anulación
 
 Un pago no se edita ni se borra. Se anula con un motivo y se anota el correcto. Queda quién
-lo anuló y cuándo, y no se deshace.
+lo anuló y cuándo, y no se deshace. Al anularlo vuelve el saldo de su cuota, y los demás
+pagos no cambian.
 
 - Mensajes: «Escribe el motivo de la anulación». «Este pago ya está anulado».
 
@@ -127,6 +137,9 @@ con fecha posterior queda completo por devolver.
 Después de conciliar, administración cierra la matrícula. Las inscripciones con la cuota 1
 incompleta pasan a «Cancelada», sus cuotas dejan de contar y lo pagado queda por devolver.
 Antes de confirmar se muestra la lista. Se cancelan todas o ninguna.
+
+Si después del cierre se anula un pago de la cuota 1, el estudiante sigue inscrito y se anota
+el pago correcto con su fecha real. Si en realidad nunca pagó, se cancela en otro cierre.
 
 - Mensajes: «La cuota 1 vence el 26/02/2027. Todavía no se puede cerrar la matrícula». «La
   cuota 1 ya venció: este pago quedará por devolver».
@@ -263,7 +276,7 @@ con el mismo marco del panel.
 
 Archivos de una app, según lo que necesite:
 
-    models.py       los datos y qué es válido
+    models.py       los datos, qué es válido y el saldo de cada cuota
     servicios.py    las acciones: inscribir, pagar, anular, cerrar
     consultas.py    el SQL propio
     admin.py        cómo se ve en el panel
@@ -311,7 +324,7 @@ Archivos de una app, según lo que necesite:
 | --- | ------------------------------ | ----------------------------------------------------------------------- | -------------------------- | --------- |
 | 1   | Esqueleto                      | Entro al panel, registro a Luis y lo veo también en una pantalla propia | —                          | Terminada |
 | 2   | Ciclos e inscripción           | Inscribo a Luis y aparecen sus cuotas. GitHub corre las pruebas         | RN-01, RN-13, RN-14        | Terminada |
-| 3   | Pagos                          | Anoto S/ 300 de una cuota de S/ 500, faltan S/ 200, y anulo un pago     | RN-03, RN-04, RN-05        | Pendiente |
+| 3   | Pagos                          | Anoto S/ 300 de una cuota de S/ 500, faltan S/ 200, y anulo un pago     | RN-03, RN-04, RN-05, RN-09 | Terminada |
 | 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | —                          | Pendiente |
 | 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Pendiente |
 | 6   | Cierre, retiros y devoluciones | Cierro la matrícula y quien no completó la cuota 1 queda cancelado      | RN-07, RN-09, RN-12        | Pendiente |
@@ -321,15 +334,13 @@ Archivos de una app, según lo que necesite:
 Tres reglas se completan en una etapa posterior:
 
 - **RN-01:** inscribir fuera de fecha se agrega en la etapa 4, con los roles.
-- **RN-03:** empieza en la etapa 3 con la cuota y lo que sobra. La mora se agrega en la 5.
-- **RN-14:** revisar si hay pagos se agrega en la etapa 3.
+- **RN-03:** repartir una parte a la mora se agrega en la etapa 5.
+- **RN-09:** cerrar la matrícula se agrega en la etapa 6.
 
 ## 8. Por decidir
 
-- **Etapa 3:** qué fechas de pago se aceptan. Si se puede pagar la cuota 3 debiendo la 2.
-  Qué pasa si se anula un pago de la cuota 1 después del cierre.
-- **Etapa 6:** qué fechas de retiro se aceptan. Si la matrícula se puede cerrar otra vez, por
-  quienes se inscribieron fuera de fecha.
+- **Etapa 6:** qué fechas de retiro se aceptan. Qué se hace con un depósito que llega después
+  de cancelar la inscripción.
 - **Etapa 7:** qué hacer si la operación coincide, pero la fecha no.
 
 ## 9. Decisiones y motivos
@@ -340,6 +351,17 @@ Tres reglas se completan en una etapa posterior:
   primer día.
 - **Al contado es una sola cuota.** Así, cada pago sigue siendo de una cuota.
 - **Un depósito para dos cuotas no se reparte.** El instituto pide un depósito por cuota.
+- **Las cuotas se pagan en orden.** Si falta un pago anterior que nadie anotó, se descubre en
+  ese momento.
+- **Se rechaza una fecha futura o de hace un año.** Con un año mal escrito, un pago atrasado
+  parecería hecho a tiempo.
+- **El número de operación solo lleva números.** Así, «0012 3456» y «00123456» no entran como
+  dos pagos distintos.
+- **Lo que sobra se confirma antes de guardar.** Puede ser un monto mal escrito, y corregirlo
+  después obliga a anular el pago.
+- **Al anular un pago, los demás no cambian.** Un pago guardado nunca se edita. Límite
+  conocido: si a otro pago de esa cuota le sobró dinero, sigue por devolver aunque la cuota
+  vuelva a tener saldo. Para usarlo, ese pago también se anula y se anota otra vez.
 - **La matrícula la cierra una persona.** Un pago hecho a tiempo puede anotarse tarde, y un
   cierre automático cancelaría a ese estudiante por error.
 - **El atraso y la mora no se guardan.** Habría que actualizarlos todos los días.

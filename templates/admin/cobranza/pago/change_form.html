@@ -1,0 +1,7 @@
+{% extends 'admin/change_form.html' %}
+
+{% block object-tools-items %}
+{% if original.estado == 'vigente' and perms.cobranza.change_pago %}
+<li><a href="{% url 'anular_pago' original.pk %}">Anular pago</a></li>
+{% endif %}
+{% endblock %}
