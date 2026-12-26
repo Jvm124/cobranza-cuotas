@@ -116,6 +116,8 @@ TIME_ZONE = 'America/Lima'
 
 USE_I18N = True
 
+FORMAT_MODULE_PATH = ['config.formats']
+
 USE_TZ = True
 
 

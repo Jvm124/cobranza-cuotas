@@ -153,14 +153,17 @@ El dinero por devolver se marca como devuelto una sola vez. Queda quién lo marc
 
 - Mensaje: «Este dinero ya fue devuelto».
 
-### RN-13. Calendario del ciclo
+### RN-13. Ciclo y calendario
 
-Un ciclo solo se guarda con su calendario completo: las 5 cuotas y la de al contado. Si ya
-tiene inscritos, su calendario y su mora no se cambian. Las inscripciones canceladas no
-cuentan.
+Hay dos ciclos por año. Se llaman con el año, un guion y el número: 2027-1 y 2027-2.
 
-- Mensajes: «Faltan las cuotas 4 y 5 de la modalidad en cuotas». «Este ciclo ya tiene
-  inscritos: su calendario y su mora no se pueden cambiar».
+Un ciclo solo se guarda con su calendario completo: las 5 cuotas y la de al contado. Cada
+una de las 5 cuotas vence después de la anterior. Si el ciclo ya tiene inscritos, su
+calendario y su mora no se cambian. Las inscripciones canceladas no cuentan.
+
+- Mensajes: «Escribe el ciclo así: 2027-1». «Faltan las cuotas 4 y 5 de la modalidad en
+  cuotas». «La cuota 3 debe vencer después de la cuota 2». «Este ciclo ya tiene inscritos: su
+  calendario y su mora no se pueden cambiar».
 
 ### RN-14. Inscripción hecha por error
 
@@ -251,7 +254,7 @@ con el mismo marco del panel.
 
 ## 6. Arquitectura
 
-    config/         settings.py (configuración) y urls.py (rutas)
+    config/         settings.py (configuración), urls.py (rutas) y formats/ (decimales con punto)
     usuarios/       las cuentas del personal y los roles
     cobranza/       estudiante, ciclo, matrícula, cuota y pago
     conciliacion/   el archivo del banco y la comparación
@@ -333,6 +336,8 @@ Tres reglas se completan en una etapa posterior:
 
 - **El calendario se escribe en cada ciclo.** Un vencimiento puede caer en el último día
   hábil, y calcularlo obligaría a guardar los feriados.
+- **Las cuotas vencen en orden.** Un año mal escrito dejaría una cuota atrasada desde el
+  primer día.
 - **Al contado es una sola cuota.** Así, cada pago sigue siendo de una cuota.
 - **Un depósito para dos cuotas no se reparte.** El instituto pide un depósito por cuota.
 - **La matrícula la cierra una persona.** Un pago hecho a tiempo puede anotarse tarde, y un
