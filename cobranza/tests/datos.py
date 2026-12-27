@@ -1,6 +1,6 @@
 """Datos inventados y reloj fijo que comparten las pruebas."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -30,11 +30,14 @@ claves_rapidas = override_settings(
 )
 
 
-def crear_ciclo(nombre='2027-1'):
+def crear_ciclo(nombre='2027-1', dias_despues=0):
     ciclo = Ciclo.objects.create(nombre=nombre)
     for modalidad, numero, vencimiento, monto in CALENDARIO:
         ciclo.calendario.create(
-            modalidad=modalidad, numero=numero, vencimiento=vencimiento, monto=monto
+            modalidad=modalidad,
+            numero=numero,
+            vencimiento=vencimiento + timedelta(days=dias_despues),
+            monto=monto,
         )
     return ciclo
 

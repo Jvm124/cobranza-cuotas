@@ -64,12 +64,13 @@ class PagoTests(TestCase):
             'pago_monto_mayor_que_cero', self.crear_pago, {'monto': 0}, {'monto': -5}
         )
 
-    def test_rn03_lo_que_sobra_no_supera_el_monto(self):
+    def test_rn03_las_partes_no_superan_el_monto(self):
         self.comprobar_rechazo(
             'pago_partes_dentro_del_monto',
             self.crear_pago,
+            {'a_mora': -1},
             {'por_devolver': -1},
-            {'por_devolver': 301},
+            {'a_mora': 200, 'por_devolver': 101},
         )
 
     def test_rn05_un_anulado_dice_por_que_quien_y_cuando(self):

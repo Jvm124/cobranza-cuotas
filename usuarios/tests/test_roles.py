@@ -3,7 +3,14 @@ from django.test import TestCase
 
 from cobranza import servicios
 from cobranza.models import Ciclo, Estudiante, Modalidad
-from cobranza.tests.datos import crear_ciclo, crear_con_rol, crear_luis, pagar, reloj_en
+from cobranza.tests.datos import (
+    crear_ciclo,
+    crear_con_rol,
+    crear_luis,
+    crear_usuario,
+    pagar,
+    reloj_en,
+)
 from usuarios.roles import ROLES, aplicar_roles
 
 
@@ -46,6 +53,8 @@ class RolesTests(TestCase):
             ('/admin/cobranza/matricula/', 200, 200),
             ('/admin/cobranza/pago/', 200, 200),
             ('/estudiantes/', 200, 200),
+            ('/deudas/', 200, 200),
+            ('/deudas/excel/', 200, 200),
             ('/inscribir/', 200, 200),
             (f'/matriculas/{matricula.pk}/cancelar/', 200, 200),
             (f'/matriculas/{matricula.pk}/pagar/', 200, 200),
@@ -69,7 +78,12 @@ class RolesTests(TestCase):
         self.entrar_como('Analista')
         respuesta = self.client.get('/admin/')
         self.assertContains(respuesta, 'Inscribir a un estudiante')
+        self.assertContains(respuesta, '/deudas/')
         self.assertNotContains(respuesta, '/admin/usuarios/')
+
+    def test_sin_rol_el_inicio_no_muestra_acciones(self):
+        self.client.force_login(crear_usuario('Ana'))
+        self.assertNotContains(self.client.get('/admin/'), '<caption>Acciones</caption>')
 
     def test_el_analista_ve_quien_lo_hizo_sin_enlace_a_la_cuenta(self):
         matricula = servicios.inscribir(

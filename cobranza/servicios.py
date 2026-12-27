@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from . import consultas
 from .models import (
     OPERACION_REPETIDA,
     YA_INSCRITO,
@@ -18,10 +19,18 @@ from .models import (
 
 
 def inscribir(estudiante, ciclo, modalidad, usuario, motivo=''):
-    """RN-01: crea la matrícula y copia sus cuotas del calendario del ciclo."""
+    """RN-01 y RN-11: crea la matrícula y copia sus cuotas del calendario del ciclo."""
+    hoy = timezone.localdate()
+    deuda = consultas.deuda_anterior(estudiante, ciclo, hoy)
+    if deuda:
+        raise ValidationError(
+            f'Este estudiante debe S/ {deuda.total:.2f} del ciclo {deuda.ciclo}. '
+            'Debe pagarlo antes de inscribirse'
+        )
+
     calendario = list(ciclo.calendario.filter(modalidad=modalidad).order_by('numero'))
     vence_la_1 = calendario[0].vencimiento
-    if timezone.localdate() > vence_la_1:
+    if hoy > vence_la_1:
         motivo = revisar_fuera_de_fecha(vence_la_1, motivo.strip(), usuario)
     else:
         motivo = ''
@@ -82,7 +91,7 @@ def cancelar_inscripcion(matricula, motivo, usuario):
 
 
 def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=None):
-    """RN-03: anota un depósito. Lo que no entra en la cuota queda por devolver.
+    """RN-03: anota un depósito y lo reparte: la cuota, la mora y lo que queda por devolver.
 
     `confirmado` es el monto por devolver que la persona ya vio y aceptó.
     """
@@ -101,12 +110,13 @@ def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=None):
                 raise ValidationError({'cuota': mensaje})
 
             cuota = cuotas.get(pk=cuota.pk)
-            sobra, aviso = lo_que_sobra(cuota, fecha, monto)
+            a_mora, sobra, aviso = repartir(cuota, fecha, monto)
             pago = Pago(
                 cuota=cuota,
                 operacion=operacion,
                 fecha=fecha,
                 monto=monto,
+                a_mora=a_mora,
                 por_devolver=sobra,
                 registrado_por=usuario,
             )
@@ -128,12 +138,15 @@ def revisar_fecha(fecha):
         raise ValidationError({'fecha': 'Ese pago es de hace un año o más: revisa el año'})
 
 
-def lo_que_sobra(cuota, fecha, monto):
-    """Devuelve la parte que queda por devolver y el aviso que se muestra."""
-    if cuota.numero == 1 and fecha > cuota.vencimiento:
-        return monto, 'La cuota 1 ya venció: este pago quedará por devolver'
-    sobra = max(monto - cuota.saldo, Decimal(0))
-    return sobra, f'Sobran S/ {sobra:.2f}: quedarán por devolver'
+def repartir(cuota, fecha, monto):
+    """Devuelve la parte que paga mora, la que queda por devolver y el aviso que se muestra."""
+    if cuota.numero == 1 and cuota.saldo and fecha > cuota.vencimiento:
+        return Decimal(0), monto, 'La cuota 1 ya venció: este pago quedará por devolver'
+    resto = max(monto - cuota.saldo, Decimal(0))
+    # La mora se cuenta hasta el día del depósito, aunque se anote después.
+    a_mora = min(resto, consultas.mora_pendiente(cuota.matricula, fecha))
+    sobra = resto - a_mora
+    return a_mora, sobra, f'Sobran S/ {sobra:.2f}: quedarán por devolver'
 
 
 @transaction.atomic

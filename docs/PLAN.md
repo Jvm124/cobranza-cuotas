@@ -1,6 +1,6 @@
 # Plan: Cobranza de Cuotas
 
-Plan aprobado el 23/12/2026. Etapa actual: 5.
+Plan aprobado el 23/12/2026. Etapa actual: 6.
 Al terminar cada etapa se actualizan las secciones 7 y 8.
 
 ## 1. Qué es
@@ -37,7 +37,7 @@ Todos los datos son inventados.
 | psycopg 3                | Conectar Python con PostgreSQL                      | Es el driver, como el de JDBC                                                   |
 | python-dotenv 1          | Leer el archivo `.env`                              | Las claves quedan fuera del código                                              |
 | django-axes 9            | Limitar los intentos de login                       | Django no lo trae                                                               |
-| openpyxl                 | Crear el archivo de Excel, en la etapa 5            | Al abrir un CSV, Excel puede borrar los ceros del número de operación           |
+| openpyxl 3.1             | Crear el archivo de Excel con las deudas            | Al abrir un CSV, Excel borra los ceros de adelante del DNI                      |
 | Pruebas de Django        | Probar cada regla                                   | Vienen incluidas y usan PostgreSQL de verdad                                    |
 | Ruff 0.17                | Revisar el código                                   | Casi no pide configuración                                                      |
 | GitHub Actions           | Correr las pruebas en cada cambio, desde la etapa 2 | Se ve en el repositorio que pasan                                               |
@@ -154,12 +154,18 @@ desde el día siguiente al vencimiento y se detiene el día en que la cuota se c
 pendiente ya no crece. Se paga sola o junto con otra cuota, en cualquier momento. La cuota
 1 no genera mora.
 
+Un depósito que es solo por la mora se anota en la última cuota completa, aunque sea la 1. La
+mora de un pago se cuenta hasta el día del depósito, no hasta el día en que se anota.
+
 - Ejemplo: una cuota vence el 31/03 y se completa el 10/04. Son 10 días: S/ 0.50.
 
 ### RN-11. Deuda anterior
 
-No se inscribe a quien debe algo de un ciclo anterior, incluida la mora.
+No se inscribe a quien debe algo de un ciclo anterior. Cuentan la mora y todas las cuotas que
+le falten, aunque todavía no venzan.
 
+- Ejemplo: a Luis solo le falta la cuota 5 del 2027-1, que vence el 30/06. El 20/06 quiere
+  inscribirse en el 2027-2: primero la paga.
 - Mensaje: «Este estudiante debe S/ 500.50 del ciclo 2027-1. Debe pagarlo antes de
   inscribirse».
 
@@ -287,6 +293,7 @@ Archivos de una app, según lo que necesite:
     models.py       los datos, qué es válido y el saldo de cada cuota
     servicios.py    las acciones: inscribir, pagar, anular, cerrar
     consultas.py    el SQL propio
+    excel.py        el archivo de Excel con las deudas
     admin.py        cómo se ve en el panel
     views.py, forms.py y urls.py    las pantallas propias
     tests/          las pruebas
@@ -340,15 +347,12 @@ Archivos de una app, según lo que necesite:
 | 2   | Ciclos e inscripción           | Inscribo a Luis y aparecen sus cuotas. GitHub corre las pruebas         | RN-01, RN-13, RN-14        | Terminada |
 | 3   | Pagos                          | Anoto S/ 300 de una cuota de S/ 500, faltan S/ 200, y anulo un pago     | RN-03, RN-04, RN-05, RN-09 | Terminada |
 | 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | RN-01                      | Terminada |
-| 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Pendiente |
+| 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Terminada |
 | 6   | Cierre, retiros y devoluciones | Cierro la matrícula y quien no completó la cuota 1 queda cancelado      | RN-07, RN-09, RN-12        | Pendiente |
 | 7   | Conciliación                   | Subo el archivo del banco y veo qué coincide y qué no                   | RN-08                      | Pendiente |
 | 8   | Entrega                        | Otra persona lo arranca siguiendo el README                             | —                          | Pendiente |
 
-Dos reglas se completan en una etapa posterior:
-
-- **RN-03:** repartir una parte a la mora se agrega en la etapa 5.
-- **RN-09:** cerrar la matrícula se agrega en la etapa 6.
+Una regla se completa después: cerrar la matrícula (RN-09) se agrega en la etapa 6.
 
 ## 8. Por decidir
 
@@ -377,10 +381,18 @@ Dos reglas se completan en una etapa posterior:
   antes no vale para otro monto.
 - **Al anular un pago, los demás no cambian.** Un pago guardado nunca se edita. Límite
   conocido: si a otro pago de esa cuota le sobró dinero, sigue por devolver aunque la cuota
-  vuelva a tener saldo. Para usarlo, ese pago también se anula y se anota otra vez.
+  vuelva a tener saldo. Para usarlo, ese pago también se anula y se anota otra vez. Si al
+  corregir un pago baja la mora, lo pagado de más cubre la mora que venga después.
 - **La matrícula la cierra una persona.** Un pago hecho a tiempo puede anotarse tarde, y un
   cierre automático cancelaría a ese estudiante por error.
 - **El atraso y la mora no se guardan.** Habría que actualizarlos todos los días.
+- **Todo lo que se debe sale de una misma consulta.** Así, el reporte, la inscripción y el
+  pago calculan igual.
+- **El reporte de deudas suma lo atrasado y la mora.** Lo que todavía no vence no aparece ahí,
+  pero sí cuenta para inscribirse en otro ciclo (RN-11). Por eso los dos montos pueden ser
+  distintos.
+- **La mora de un pago se cuenta hasta el día del depósito.** Si el personal lo anota días
+  después, esa demora no es del estudiante.
 - **La mora es baja por la ley.** La Ley 29947 limita la mora de las pensiones a la tasa
   interbancaria del BCRP. Con 4.50 % al año (tasa de referencia de diciembre de 2026), el
   tope sobre S/ 500 es de unos S/ 0.06 por día. Límite conocido: si queda poco saldo, un

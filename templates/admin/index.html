@@ -2,11 +2,16 @@
 
 {% block content %}
 <div id="content-main">
-  {% if perms.cobranza.add_matricula %}
+  {% if perms.cobranza %}
   <div class="module">
     <table style="width: 100%">
       <caption>Acciones</caption>
+      {% if perms.cobranza.add_matricula %}
       <tr><th scope="row"><a href="{% url 'inscribir' %}">Inscribir a un estudiante</a></th></tr>
+      {% endif %}
+      {% if perms.cobranza.view_cuota %}
+      <tr><th scope="row"><a href="{% url 'deudas' %}">Ver quién debe</a></th></tr>
+      {% endif %}
     </table>
   </div>
   {% endif %}

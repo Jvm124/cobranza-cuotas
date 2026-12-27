@@ -72,7 +72,8 @@ class RegistrarPagoForm(forms.Form):
         super().__init__(*args, **kwargs)
         cuotas = matricula.cuotas.con_saldo().order_by('numero')
         self.fields['cuota'].queryset = cuotas
-        self.fields['cuota'].initial = cuotas.filter(saldo__gt=0).first()
+        # Si ya no falta ninguna, propone la última: ahí se anota un pago que solo es de mora.
+        self.fields['cuota'].initial = cuotas.filter(saldo__gt=0).first() or cuotas.last()
 
     def add_error(self, field, error):
         """Muestra la casilla cuando el servicio pide confirmar. Su valor es lo que sobra.

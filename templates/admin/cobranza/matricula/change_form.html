@@ -19,7 +19,7 @@
         <thead>
           <tr>
             <th>Operación</th><th>Cuota</th><th>Fecha</th>
-            <th>Monto</th><th>Por devolver</th><th>Estado</th>
+            <th>Monto</th><th>A la mora</th><th>Por devolver</th><th>Estado</th>
           </tr>
         </thead>
         <tbody>
@@ -29,11 +29,12 @@
             <td>{{ pago.cuota.numero }}</td>
             <td>{{ pago.fecha }}</td>
             <td>{{ pago.monto }}</td>
+            <td>{{ pago.a_mora }}</td>
             <td>{{ pago.por_devolver }}</td>
             <td>{{ pago.get_estado_display }}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="6">Todavía no tiene pagos.</td></tr>
+          <tr><td colspan="7">Todavía no tiene pagos.</td></tr>
           {% endfor %}
         </tbody>
       </table>

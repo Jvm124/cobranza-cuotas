@@ -1,0 +1,43 @@
+{% extends 'admin/base_site.html' %}
+
+{% block content %}
+{% if filas %}
+<ul class="object-tools">
+  <li><a href="{% url 'deudas_excel' %}{% if todos %}?todos=1{% endif %}">Descargar en Excel</a></li>
+</ul>
+{% endif %}
+<p>
+  {% if todos %}
+  Todos los matriculados. <a href="{% url 'deudas' %}">Ver solo a quienes deben</a>
+  {% else %}
+  Solo quienes tienen algo atrasado o mora. <a href="{% url 'deudas' %}?todos=1">Ver a todos los matriculados</a>
+  {% endif %}
+</p>
+{% if filas %}
+<table>
+  <thead>
+    <tr>
+      <th>DNI</th><th>Estudiante</th><th>Cuotas atrasadas</th>
+      <th>Atrasado</th><th>Mora</th><th>Total</th><th>Estado</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for fila in filas %}
+    <tr>
+      <td>{{ fila.documento }}</td>
+      <td>
+        <a href="{% url 'admin:cobranza_matricula_changelist' %}?q={{ fila.documento }}">{{ fila.apellidos }}, {{ fila.nombres }}</a>
+      </td>
+      <td>{{ fila.cuotas_atrasadas }}</td>
+      <td>{{ fila.atrasado|floatformat:2 }}</td>
+      <td>{{ fila.mora|floatformat:2 }}</td>
+      <td>{{ fila.total|floatformat:2 }}</td>
+      <td>{{ fila.estado }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{% if todos %}Todavía no hay matriculados.{% else %}Hoy nadie debe.{% endif %}</p>
+{% endif %}
+{% endblock %}

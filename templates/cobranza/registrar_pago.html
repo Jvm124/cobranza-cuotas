@@ -5,6 +5,12 @@
   Pago de <strong>{{ matricula.estudiante }}</strong> en el ciclo {{ matricula.ciclo }},
   {{ matricula.get_modalidad_display|lower }}. Anota el mismo monto que recibió el banco.
 </p>
+{% if mora %}
+<p>
+  Mora pendiente hoy: S/ {{ mora|floatformat:2 }}. Se paga con lo que sobre de la cuota. Si el
+  depósito es solo por la mora, elige la última cuota completa.
+</p>
+{% endif %}
 {% endblock %}
 
 {% block boton %}Registrar pago{% endblock %}
