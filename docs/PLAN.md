@@ -1,7 +1,6 @@
 # Plan: Cobranza de Cuotas
 
-Plan aprobado el 23/12/2026. Etapa actual: 8.
-Al terminar cada etapa se actualizan las secciones 7 y 8.
+Plan aprobado el 23/12/2026. Las 8 etapas están terminadas.
 
 ## 1. Qué es
 
@@ -38,13 +37,12 @@ Todos los datos son inventados.
 | python-dotenv 1          | Leer el archivo `.env`                              | Las claves quedan fuera del código                                              |
 | django-axes 9            | Limitar los intentos de login                       | Django no lo trae                                                               |
 | openpyxl 3.1             | Crear el archivo de Excel con las deudas            | Al abrir un CSV, Excel borra los ceros de adelante del DNI                      |
+| WhiteNoise 6             | Entregar los estilos con `COBRANZA_DEBUG=False`     | Django solo los entrega al desarrollar                                          |
 | Pruebas de Django        | Probar cada regla                                   | Vienen incluidas y usan PostgreSQL de verdad                                    |
 | Ruff 0.17                | Revisar el código                                   | Casi no pide configuración                                                      |
 | GitHub Actions           | Correr las pruebas en cada cambio, desde la etapa 2 | Se ve en el repositorio que pasan                                               |
 
 El reporte de deudas y la conciliación usan SQL escrito a mano, para practicarlo.
-
-**Para después:** Docker Compose y gráficos.
 
 ## 3. Reglas de negocio
 
@@ -315,7 +313,7 @@ ficha repetida con el DNI mal escrito.
     cobranza/       estudiante, ciclo, matrícula, cuota y pago
     conciliacion/   el archivo del banco y la comparación
     templates/      las plantillas HTML y las páginas de error; admin/ agrega botones al panel
-    docs/           PLAN.md, adr/ (decisiones) y problemas/ (errores resueltos)
+    docs/           PLAN.md, capturas/ (las del README) y problemas/ (errores resueltos)
 
 Archivos de una app, según lo que necesite:
 
@@ -326,6 +324,7 @@ Archivos de una app, según lo que necesite:
     archivo.py      la lectura del archivo del banco
     admin.py        cómo se ve en el panel
     views.py, forms.py y urls.py    las pantallas propias
+    management/commands/            los comandos propios: cargar_ejemplo
     tests/          las pruebas
 
 **Reglas**
@@ -357,6 +356,8 @@ Archivos de una app, según lo que necesite:
 - Tras 5 intentos fallidos seguidos, esa cuenta se bloquea 15 minutos en cualquier
   computadora. Insistir no alarga el bloqueo, y las demás cuentas siguen entrando.
 - Las claves van en `.env`, con nombres que empiezan en `COBRANZA_`. Nunca en Git.
+- Con `COBRANZA_DEBUG=False`, un error no muestra su detalle. La aplicación responde solo a
+  los nombres de `COBRANZA_ALLOWED_HOSTS`.
 
 **Errores y fechas**
 
@@ -381,12 +382,15 @@ Archivos de una app, según lo que necesite:
 | 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Terminada |
 | 6   | Cierre, retiros y devoluciones | Cierro la matrícula y quien no completó la cuota 1 queda cancelado      | RN-07, RN-09, RN-12        | Terminada |
 | 7   | Conciliación                   | Subo el archivo del banco y veo qué coincide y qué no                   | RN-08                      | Terminada |
-| 8   | Entrega                        | Otra persona lo arranca siguiendo el README                             | —                          | Pendiente |
+| 8   | Entrega                        | Otra persona lo arranca siguiendo el README                             | —                          | Terminada |
 
-## 8. Por decidir
+## 8. Para después
 
-- **Etapa 8:** cómo entregar los estilos del panel con `COBRANZA_DEBUG=False`. Django solo
-  los entrega en desarrollo.
+- **Publicarla en un servidor.** Falta el HTTPS, que las cookies viajen solo por HTTPS y un
+  programa como gunicorn. `manage.py check --deploy` dice qué opciones cambiar.
+- **Docker Compose**, para arrancar todo con un solo comando.
+- **Páginas en las listas propias:** estudiantes, deudas, devoluciones y conciliaciones.
+- **Gráficos** de lo cobrado y lo que se debe.
 
 ## 9. Decisiones y motivos
 
@@ -472,3 +476,10 @@ Archivos de una app, según lo que necesite:
   bloquea ninguna. Por eso `settings.py` apaga el aviso `axes.W006`, que pide sumar la red.
 - **Administración escribe la primera clave de cada cuenta.** El proyecto no envía correos.
   Límite conocido: conoce esa clave hasta que la persona la cambia.
+- **WhiteNoise entrega los estilos.** La otra opción era un programa aparte, como nginx, que es
+  una pieza más por instalar. Los toma de la carpeta de cada librería, y por eso no hace falta
+  correr `collectstatic`.
+- **El ejemplo cuenta los días desde hoy.** Con fechas fijas, en unos meses todas las cuotas
+  estarían vencidas. Usa las mismas acciones que las pantallas, y así cumple las mismas reglas.
+- **El ejemplo solo se carga con `COBRANZA_DEBUG=True`.** En un servidor se mezclaría con datos
+  reales, y un pago no se puede borrar.

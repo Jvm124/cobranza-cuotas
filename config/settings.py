@@ -28,7 +28,8 @@ SECRET_KEY = os.environ['COBRANZA_SECRET_KEY']
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('COBRANZA_DEBUG') == 'True'
 
-ALLOWED_HOSTS = []
+# Los nombres con los que se entra a la aplicación. Con cualquier otro, responde 400.
+ALLOWED_HOSTS = os.getenv('COBRANZA_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 
 # Application definition
@@ -49,6 +50,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # los estilos, también sin DEBUG
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -130,6 +132,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+# WhiteNoise los toma de la carpeta de cada librería: no hace falta correr collectstatic.
+WHITENOISE_USE_FINDERS = True
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
