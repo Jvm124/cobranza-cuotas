@@ -1,0 +1,56 @@
+{% extends 'admin/base_site.html' %}
+
+{% block content %}
+<ul class="object-tools">
+  <li><a href="{% url 'conciliar' %}">Subir otro archivo</a></li>
+</ul>
+<p>
+  Archivo <strong>{{ conciliacion.archivo }}</strong>, del {{ conciliacion.desde|date:'d/m/Y' }} al
+  {{ conciliacion.hasta|date:'d/m/Y' }}. Lo subió {{ conciliacion.hecha_por }}. Si corriges un
+  pago, vuelve a cargar esta página y el resultado cambia.
+</p>
+<p>
+  {% for resultado, cuantos in resumen %}
+  {{ resultado }}: <strong>{{ cuantos }}</strong>{% if not forloop.last %} ·{% endif %}
+  {% endfor %}
+</p>
+<p>
+  {% if todos %}
+  Se muestra todo. <a href="{% url 'conciliacion' conciliacion.pk %}">Ver solo las diferencias</a>
+  {% else %}
+  Se muestran solo las diferencias. <a href="{% url 'conciliacion' conciliacion.pk %}?todos=1">Ver también lo que coincide</a>
+  {% endif %}
+</p>
+{% if filas %}
+<table>
+  <thead>
+    <tr>
+      <th>Resultado</th><th>Operación</th><th>Fila del archivo</th>
+      <th>Fecha del banco</th><th>Monto del banco</th>
+      <th>Fecha anotada</th><th>Monto anotado</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for fila in filas %}
+    <tr>
+      <td>{{ fila.resultado }}</td>
+      <td>
+        {% if fila.pago %}
+        <a href="{% url 'admin:cobranza_pago_change' fila.pago %}">{{ fila.operacion }}</a>
+        {% else %}
+        {{ fila.operacion }}
+        {% endif %}
+      </td>
+      <td>{{ fila.fila|default_if_none:'' }}</td>
+      <td>{{ fila.fecha_banco|date:'d/m/Y' }}</td>
+      <td>{{ fila.monto_banco|default_if_none:'' }}</td>
+      <td>{{ fila.fecha_anotada|date:'d/m/Y' }}</td>
+      <td>{{ fila.monto_anotado|default_if_none:'' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No hay diferencias.</p>
+{% endif %}
+{% endblock %}

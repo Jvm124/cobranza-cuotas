@@ -16,6 +16,8 @@ ANALISTA = [
     'cobranza.view_pago',
     'cobranza.add_pago',
     'cobranza.change_pago',  # anular
+    'conciliacion.add_conciliacion',
+    'conciliacion.view_conciliacion',
 ]
 
 ADMINISTRACION = [

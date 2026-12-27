@@ -27,4 +27,5 @@ urlpatterns = [
     path('', RedirectView.as_view(pattern_name='admin:index')),
     path('admin/', admin.site.urls),
     path('', include('cobranza.urls')),
+    path('', include('conciliacion.urls')),
 ]

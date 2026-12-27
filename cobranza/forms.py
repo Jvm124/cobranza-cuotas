@@ -5,6 +5,15 @@ from django.utils.text import get_text_list
 from .models import CALENDARIO_COMPLETO, Ciclo, Cuota, Estudiante, Modalidad
 
 
+class FechaInput(forms.DateInput):
+    """El calendario del navegador. Solo entiende fechas escritas así: 2027-03-31."""
+
+    input_type = 'date'
+
+    def __init__(self):
+        super().__init__(format='%Y-%m-%d')
+
+
 class InscribirForm(forms.Form):
     # Se escribe el DNI y to_field_name busca al estudiante que lo tiene.
     estudiante = forms.ModelChoiceField(
@@ -73,10 +82,7 @@ class CerrarMatriculaForm(ConfirmarForm):
 
 
 class RetirarForm(forms.Form):
-    fecha = forms.DateField(
-        label='Día en que avisó',
-        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
-    )
+    fecha = forms.DateField(label='Día en que avisó', widget=FechaInput)
 
 
 class CuotaField(forms.ModelChoiceField):
@@ -92,10 +98,7 @@ class RegistrarPagoForm(ConfirmarForm):
         max_length=20,
         widget=forms.TextInput(attrs={'inputmode': 'numeric'}),
     )
-    fecha = forms.DateField(
-        label='Fecha del pago',
-        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
-    )
+    fecha = forms.DateField(label='Fecha del pago', widget=FechaInput)
     monto = forms.DecimalField(label='Monto en soles', max_digits=7, decimal_places=2)
     confirmado = forms.DecimalField(
         label='Registrar de todos modos',

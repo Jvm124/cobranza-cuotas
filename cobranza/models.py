@@ -222,6 +222,9 @@ class Cuota(models.Model):
 
 OPERACION_REPETIDA = 'Ese número de operación ya está registrado'
 MONTO_CERO = 'El monto debe ser mayor que cero'
+# Estas dos reglas también revisan cada fila del archivo del banco.
+SOLO_NUMEROS = RegexValidator(r'^[0-9]+$', 'El número de operación solo lleva números')
+MAYOR_QUE_CERO = MinValueValidator(Decimal('0.01'), MONTO_CERO)
 
 
 class EstadoPago(models.TextChoices):
@@ -238,17 +241,9 @@ class PagoQuerySet(models.QuerySet):
 class Pago(models.Model):
     cuota = models.ForeignKey(Cuota, on_delete=models.PROTECT, related_name='pagos')
     # Texto, para no perder los ceros de adelante.
-    operacion = models.CharField(
-        'número de operación',
-        max_length=20,
-        validators=[RegexValidator(r'^[0-9]+$', 'El número de operación solo lleva números')],
-    )
+    operacion = models.CharField('número de operación', max_length=20, validators=[SOLO_NUMEROS])
     fecha = models.DateField('fecha del pago')
-    monto = models.DecimalField(
-        max_digits=7,
-        decimal_places=2,
-        validators=[MinValueValidator(Decimal('0.01'), MONTO_CERO)],
-    )
+    monto = models.DecimalField(max_digits=7, decimal_places=2, validators=[MAYOR_QUE_CERO])
     a_mora = models.DecimalField('parte a la mora', max_digits=7, decimal_places=2, default=0)
     por_devolver = models.DecimalField(max_digits=7, decimal_places=2, default=0)
     estado = models.CharField(max_length=10, choices=EstadoPago, default=EstadoPago.VIGENTE)

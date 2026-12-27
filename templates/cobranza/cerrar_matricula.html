@@ -2,8 +2,9 @@
 
 {% block resumen %}
 <p>
-  El cierre cancela las inscripciones que no completaron la cuota 1 a tiempo. Antes, anota todos
-  los depósitos que llegaron al banco. No se puede deshacer.
+  El cierre cancela las inscripciones que no completaron la cuota 1 a tiempo. Antes,
+  <a href="{% url 'conciliar' %}">concilia con el banco</a> y anota los depósitos que falten. No se
+  puede deshacer.
 </p>
 {% if formulario.por_confirmar %}
 <table>

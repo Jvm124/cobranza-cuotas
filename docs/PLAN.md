@@ -1,6 +1,6 @@
 # Plan: Cobranza de Cuotas
 
-Plan aprobado el 23/12/2026. Etapa actual: 7.
+Plan aprobado el 23/12/2026. Etapa actual: 8.
 Al terminar cada etapa se actualizan las secciones 7 y 8.
 
 ## 1. Qué es
@@ -126,17 +126,29 @@ queda quién lo anotó y cuándo.
 
 Se comparan los pagos no anulados con el archivo del banco, dentro de un rango de fechas.
 Dos pagos son el mismo si tienen el mismo número de operación. El archivo es un CSV con
-fecha, número de operación y monto.
+fecha, número de operación y monto. Comparar no cambia ningún pago.
 
-| Caso                                 | Resultado           |
-| ------------------------------------ | ------------------- |
-| En los dos lados, con el mismo monto | Coincide            |
-| En los dos lados, con otro monto     | Monto distinto      |
-| Solo en el archivo                   | Falta en el sistema |
-| Solo en la aplicación                | Falta en el banco   |
-| Dos veces en el archivo              | Repetido            |
+| Caso                                         | Resultado           |
+| -------------------------------------------- | ------------------- |
+| Dos o más veces en el archivo                | Repetido            |
+| Solo en el archivo                           | Falta en el sistema |
+| Solo en la aplicación                        | Falta en el banco   |
+| En los dos lados, con otro monto             | Monto distinto      |
+| En los dos lados, con otra fecha             | Fecha distinta      |
+| En los dos lados, con el mismo monto y fecha | Coincide            |
 
-- Mensaje: «El archivo debe tener las columnas fecha, operacion y monto».
+Si se cumplen varios casos, vale el primero de la tabla. Un pago del archivo se busca en todas
+las fechas, y no solo en el rango: así se reconoce aunque se haya anotado con otra fecha.
+
+Si una fila está mal o es de otras fechas, se rechaza el archivo completo. El mensaje dice qué
+fila es.
+
+- Ejemplo: Luis depositó el 30/04 y su pago se anotó con fecha del 01/05. Al comparar abril sale
+  «Fecha distinta».
+- Mensajes: «El archivo debe tener las columnas fecha, operacion y monto». «No se pudo leer el
+  archivo: súbelo como lo entrega el banco». «Fila 5: El 02/05/2027 está fuera de las fechas
+  elegidas». «Fila 7: El monto debe ser mayor que cero». «Las fechas están al revés: revisa
+  desde y hasta».
 
 ### RN-09. Cuota 1 y cierre de matrícula
 
@@ -250,7 +262,8 @@ La cuota 1 incluye el derecho de matrícula, que en este ejemplo es de S/ 200.
 ### Lo que se calcula y no se guarda
 
 El saldo, el atraso, la mora, quién está matriculado y si está «Al día», «Con atraso» o «En
-riesgo». La cuota no tiene estado: deja de contar si su matrícula está cancelada.
+riesgo». La cuota no tiene estado: deja de contar si su matrícula está cancelada. De una
+conciliación se guarda lo que trajo el archivo, pero no el resultado.
 
 ### Lo que la base de datos impide
 
@@ -260,6 +273,7 @@ riesgo». La cuota no tiene estado: deja de contar si su matrícula está cancel
   matrícula, el motivo lo escribe el sistema.
 - Una matrícula retirada sin fecha de retiro, sin quién la anotó o sin cuándo.
 - Devolver más de lo que hay por devolver, y anular un pago que ya tuvo una devolución.
+- Una conciliación que termina antes de empezar.
 - Borrar un estudiante o un ciclo que ya tiene matrículas.
 
 ## 5. Acciones y pantallas
@@ -309,6 +323,7 @@ Archivos de una app, según lo que necesite:
     servicios.py    las acciones: inscribir, pagar, anular, cerrar
     consultas.py    el SQL propio
     excel.py        el archivo de Excel con las deudas
+    archivo.py      la lectura del archivo del banco
     admin.py        cómo se ve en el panel
     views.py, forms.py y urls.py    las pantallas propias
     tests/          las pruebas
@@ -365,12 +380,11 @@ Archivos de una app, según lo que necesite:
 | 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | RN-01                      | Terminada |
 | 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Terminada |
 | 6   | Cierre, retiros y devoluciones | Cierro la matrícula y quien no completó la cuota 1 queda cancelado      | RN-07, RN-09, RN-12        | Terminada |
-| 7   | Conciliación                   | Subo el archivo del banco y veo qué coincide y qué no                   | RN-08                      | Pendiente |
+| 7   | Conciliación                   | Subo el archivo del banco y veo qué coincide y qué no                   | RN-08                      | Terminada |
 | 8   | Entrega                        | Otra persona lo arranca siguiendo el README                             | —                          | Pendiente |
 
 ## 8. Por decidir
 
-- **Etapa 7:** qué hacer si la operación coincide, pero la fecha no.
 - **Etapa 8:** cómo entregar los estilos del panel con `COBRANZA_DEBUG=False`. Django solo
   los entrega en desarrollo.
 
@@ -411,6 +425,17 @@ Archivos de una app, según lo que necesite:
 - **Lo devuelto se guarda como un monto.** Casi siempre es todo lo que sobró. Pero si después el
   cierre cancela esa inscripción, el resto de ese depósito también se devuelve, y solo falta la
   diferencia. Límite conocido: quién y cuándo son los de la última devolución.
+- **Una fecha distinta no coincide.** La fecha decide la mora y si la cuota 1 se pagó a tiempo.
+  Límite conocido: si el banco registra el lunes un depósito del sábado, siempre sale «Fecha
+  distinta», aunque el pago esté bien anotado.
+- **El archivo del banco se acepta completo o se rechaza.** Si se saltara una fila mal escrita o
+  de otras fechas, ese depósito quedaría sin comparar y nadie lo notaría.
+- **El resultado de una conciliación no se guarda.** Se calcula al abrir la página. Al corregir
+  un pago cambia solo, sin subir el archivo otra vez. Límite conocido: un archivo equivocado se
+  queda en la lista, aunque no cambia ningún pago.
+- **Al conciliar, los ceros de adelante cuentan.** Límite conocido: si alguien guarda el archivo
+  con Excel, esos ceros se borran y cada pago sale como faltante en los dos lados. La pantalla lo
+  advierte.
 - **El atraso y la mora no se guardan.** Habría que actualizarlos todos los días.
 - **Todo lo que se debe sale de una misma consulta.** Así, el reporte, la inscripción y el
   pago calculan igual.
