@@ -1,0 +1,14 @@
+{% extends 'cobranza/formulario.html' %}
+
+{% block resumen %}
+<p>
+  Vas a retirar a <strong>{{ matricula.estudiante }}</strong> del ciclo {{ matricula.ciclo }}.
+  Seguirá debiendo todas sus cuotas. No se puede deshacer.
+</p>
+{% endblock %}
+
+{% block boton %}Retirar{% endblock %}
+
+{% block volver %}
+<a class="closelink" href="{% url 'admin:cobranza_matricula_change' matricula.pk %}">Volver</a>
+{% endblock %}

@@ -72,7 +72,7 @@ class DeudasTests(TestCase):
         self.assertEqual(self.deuda(4, 1), (2, 1000, Decimal('0.10'), 'En riesgo'))
 
     def test_rn07_quien_se_retira_sigue_debiendo(self):
-        Matricula.objects.update(estado=EstadoMatricula.RETIRADA)
+        servicios.retirar(self.matricula, date(2027, 3, 1), self.usuario)
         self.assertEqual(self.deuda(4, 1), (1, 500, Decimal('0.05'), 'Con atraso'))
 
     def test_rn09_una_matricula_cancelada_ya_no_debe(self):

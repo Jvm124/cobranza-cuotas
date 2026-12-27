@@ -58,7 +58,11 @@ class RolesTests(TestCase):
             ('/inscribir/', 200, 200),
             (f'/matriculas/{matricula.pk}/cancelar/', 200, 200),
             (f'/matriculas/{matricula.pk}/pagar/', 200, 200),
+            (f'/matriculas/{matricula.pk}/retirar/', 200, 200),
             (f'/pagos/{pago.pk}/anular/', 200, 200),
+            (f'/pagos/{pago.pk}/devolver/', 403, 200),
+            ('/devoluciones/', 403, 200),
+            ('/cierre/', 403, 200),
             ('/admin/usuarios/usuario/', 403, 200),
             ('/admin/usuarios/usuario/add/', 403, 200),
             # Los roles no se editan en el panel.
@@ -74,12 +78,19 @@ class RolesTests(TestCase):
         respuesta = self.client.post(f'/admin/cobranza/ciclo/{self.ciclo.pk}/change/')
         self.assertEqual(respuesta.status_code, 403)
 
-    def test_el_inicio_del_analista_no_muestra_las_cuentas(self):
-        self.entrar_como('Analista')
-        respuesta = self.client.get('/admin/')
-        self.assertContains(respuesta, 'Inscribir a un estudiante')
-        self.assertContains(respuesta, '/deudas/')
-        self.assertNotContains(respuesta, '/admin/usuarios/')
+    def test_el_inicio_muestra_a_cada_rol_solo_lo_suyo(self):
+        for rol, comprobar in [
+            ('Analista', self.assertNotContains),
+            ('Administración', self.assertContains),
+        ]:
+            self.entrar_como(rol)
+            inicio = self.client.get('/admin/')
+            for enlace in ['/inscribir/', '/deudas/']:
+                with self.subTest(rol=rol, enlace=enlace):
+                    self.assertContains(inicio, enlace)
+            for enlace in ['/cierre/', '/devoluciones/', '/admin/usuarios/']:
+                with self.subTest(rol=rol, enlace=enlace):
+                    comprobar(inicio, enlace)
 
     def test_sin_rol_el_inicio_no_muestra_acciones(self):
         self.client.force_login(crear_usuario('Ana'))

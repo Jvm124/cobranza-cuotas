@@ -1,0 +1,29 @@
+{% extends 'admin/base_site.html' %}
+
+{% block content %}
+{% if pagos %}
+<table>
+  <thead>
+    <tr>
+      <th>DNI</th><th>Estudiante</th><th>Ciclo</th><th>Operación</th>
+      <th>Fecha del pago</th><th>Por devolver</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for pago in pagos %}
+    <tr>
+      <td>{{ pago.cuota.matricula.estudiante.documento }}</td>
+      <td>{{ pago.cuota.matricula.estudiante }}</td>
+      <td>{{ pago.cuota.matricula.ciclo }}</td>
+      <td><a href="{% url 'admin:cobranza_pago_change' pago.pk %}">{{ pago.operacion }}</a></td>
+      <td>{{ pago.fecha|date:'d/m/Y' }}</td>
+      <td>{{ pago.falta_devolver }}</td>
+      <td><a href="{% url 'devolver' pago.pk %}">Marcar como devuelto</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No hay dinero por devolver.</p>
+{% endif %}
+{% endblock %}

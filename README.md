@@ -10,10 +10,10 @@ Es un proyecto de práctica. El instituto y todos los datos son inventados.
 
 ## Qué funciona hoy
 
-El proyecto avanza por etapas, y están terminadas 5 de 8:
+El proyecto avanza por etapas, y están terminadas 6 de 8:
 
 - El personal inicia sesión para entrar. Tras 5 claves equivocadas seguidas, la cuenta se bloquea 15 minutos.
-- Hay dos roles. El analista registra estudiantes, inscripciones y pagos. Administración hace lo mismo, y además crea ciclos y maneja las cuentas.
+- Hay dos roles. El analista registra estudiantes, inscripciones y pagos. Administración hace lo mismo, y además crea ciclos, cierra la matrícula, marca devoluciones y maneja las cuentas.
 - Registra estudiantes con su DNI, que debe tener 8 dígitos y no repetirse.
 - Ve la lista de estudiantes en una pantalla propia.
 - Crea ciclos, como 2027-1, con su calendario de cuotas. No se guarda un calendario incompleto ni con vencimientos en desorden.
@@ -22,6 +22,9 @@ El proyecto avanza por etapas, y están terminadas 5 de 8:
 - Anota los pagos hechos en el banco, completos o en partes, y ve cuánto falta de cada cuota. Lo que sobra paga la mora, y el resto queda por devolver. No se acepta dos veces el mismo número de operación.
 - Anula un pago mal anotado, con un motivo. Queda quién lo anuló y cuándo.
 - Ve quién debe y cuánto: cuotas atrasadas, mora y total. Cada estudiante sale «Al día», «Con atraso» o «En riesgo». El reporte se descarga en Excel.
+- Cierra la matrícula de un ciclo: muestra quién no completó la cuota 1 a tiempo y, al confirmar, cancela esas inscripciones. Lo que pagaron queda por devolver.
+- Retira a un estudiante, con el día en que avisó. Sigue debiendo todas sus cuotas.
+- Ve el dinero por devolver y lo marca como devuelto una sola vez.
 
 Las reglas del negocio y las etapas que siguen están en [docs/PLAN.md](docs/PLAN.md).
 

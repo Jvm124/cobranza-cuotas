@@ -115,6 +115,8 @@ class MatriculaAdmin(SoloLecturaAdmin):
             campos += ['motivo_fuera_de_fecha']
         if obj and obj.estado == EstadoMatricula.CANCELADA:
             campos += [quien('cancelada_por'), 'cancelada_el', 'motivo_cancelacion']
+        if obj and obj.estado == EstadoMatricula.RETIRADA:
+            campos += ['fecha_retiro', quien('retiro_anotado_por'), 'retiro_anotado_el']
         return campos
 
     def mora_pendiente(self, matricula):
@@ -124,7 +126,16 @@ class MatriculaAdmin(SoloLecturaAdmin):
 
 @admin.register(Pago)
 class PagoAdmin(SoloLecturaAdmin):
-    list_display = ['operacion', 'cuota', 'fecha', 'monto', 'a_mora', 'por_devolver', 'estado']
+    list_display = [
+        'operacion',
+        'cuota',
+        'fecha',
+        'monto',
+        'a_mora',
+        'por_devolver',
+        'devuelto',
+        'estado',
+    ]
     list_filter = ['estado', 'fecha']
     list_select_related = ['cuota__matricula__estudiante', 'cuota__matricula__ciclo']
     search_fields = [
@@ -136,8 +147,10 @@ class PagoAdmin(SoloLecturaAdmin):
     ordering = ['-fecha', '-pk']
 
     def get_fields(self, request, obj=None):
-        campos = ['cuota', 'operacion', 'fecha', 'monto', 'a_mora', 'por_devolver', 'estado']
-        campos += [quien('registrado_por'), 'registrado_el']
+        campos = ['cuota', 'operacion', 'fecha', 'monto', 'a_mora', 'por_devolver', 'devuelto']
+        campos += ['estado', quien('registrado_por'), 'registrado_el']
+        if obj and obj.devuelto:
+            campos += [quien('devuelto_por'), 'devuelto_el']
         if obj and obj.estado == EstadoPago.ANULADO:
             campos += [quien('anulado_por'), 'anulado_el', 'motivo_anulacion']
         return campos

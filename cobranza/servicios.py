@@ -5,12 +5,14 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import F, OuterRef, Q, Subquery, Sum
 from django.utils import timezone
 
 from . import consultas
 from .models import (
     OPERACION_REPETIDA,
     YA_INSCRITO,
+    Cuota,
     EstadoMatricula,
     EstadoPago,
     Matricula,
@@ -90,6 +92,86 @@ def cancelar_inscripcion(matricula, motivo, usuario):
     return matricula
 
 
+@transaction.atomic
+def retirar(matricula, fecha, usuario):
+    """RN-07: marca el retiro con el día en que avisó. Sigue debiendo todas sus cuotas."""
+    matricula = Matricula.objects.select_for_update().get(pk=matricula.pk)
+    if matricula.estado == EstadoMatricula.RETIRADA:
+        raise ValidationError('Esta matrícula ya está retirada')
+    if not matricula.esta_matriculado():
+        raise ValidationError('Solo se puede retirar a un estudiante matriculado')
+    if fecha > timezone.localdate():
+        raise ValidationError({'fecha': 'La fecha del retiro no puede ser futura'})
+    inscrita = timezone.localdate(matricula.inscrita_el)
+    if fecha < inscrita:
+        mensaje = f'El retiro no puede ser anterior a la inscripción, del {inscrita:%d/%m/%Y}'
+        raise ValidationError({'fecha': mensaje})
+
+    matricula.estado = EstadoMatricula.RETIRADA
+    matricula.fecha_retiro = fecha
+    matricula.retiro_anotado_por = usuario
+    matricula.retiro_anotado_el = timezone.now()
+    matricula.full_clean()
+    matricula.save()
+    return matricula
+
+
+@transaction.atomic
+def cerrar_matricula(ciclo, usuario, confirmado=''):
+    """RN-09: cancela las inscripciones que no completaron la cuota 1. Todas o ninguna.
+
+    `confirmado` dice qué inscripciones vio la persona en la lista.
+    """
+    vence = ciclo.calendario.filter(numero=1).latest('vencimiento').vencimiento
+    if timezone.localdate() <= vence:
+        raise ValidationError(
+            f'La cuota 1 vence el {vence:%d/%m/%Y}. Todavía no se puede cerrar la matrícula'
+        )
+
+    inscritas = Matricula.objects.filter(ciclo=ciclo, estado=EstadoMatricula.INSCRITA)
+    # Quedan bloqueadas: un pago que llega mientras tanto espera a que termine el cierre.
+    # Una consulta corre recién cuando se usa, y por eso va dentro de list().
+    list(inscritas.select_for_update().order_by('pk'))
+    incompletas = list(sin_completar_la_1(inscritas))
+    if not incompletas:
+        raise ValidationError('No hay inscripciones por cancelar en este ciclo')
+
+    lista = ','.join(str(matricula.pk) for matricula in incompletas)
+    if lista != confirmado:
+        raise ValidationError(
+            f'Inscripciones por cancelar: {len(incompletas)}. Lo pagado quedará por devolver',
+            code='confirmar',
+            params={'valor': lista, 'incompletas': incompletas},
+        )
+
+    pagos = Pago.objects.filter(cuota__matricula__in=incompletas, estado=EstadoPago.VIGENTE)
+    pagos.update(a_mora=0, por_devolver=F('monto'))
+    inscritas.filter(pk__in=[matricula.pk for matricula in incompletas]).update(
+        estado=EstadoMatricula.CANCELADA,
+        motivo_cancelacion='Cierre de matrícula: no completó la cuota 1',
+        cancelada_por=usuario,
+        cancelada_el=timezone.now(),
+    )
+    return incompletas
+
+
+def sin_completar_la_1(matriculas):
+    """Deja las que tienen saldo en la cuota 1: cuánto les falta y cuánto se devolverá."""
+    # OuterRef es la fila de afuera, como en «WHERE cuota.matricula_id = matricula.id».
+    cuota_1 = Cuota.objects.con_saldo().filter(matricula=OuterRef('pk'), numero=1)
+    por_devolver = Sum(
+        F('cuotas__pagos__monto') - F('cuotas__pagos__devuelto'),
+        filter=Q(cuotas__pagos__estado=EstadoPago.VIGENTE),
+        default=Decimal(0),
+    )
+    return (
+        matriculas.annotate(falta=Subquery(cuota_1.values('saldo')), por_devolver=por_devolver)
+        .filter(falta__gt=0)
+        .select_related('estudiante')
+        .order_by('estudiante__apellidos', 'estudiante__nombres', 'pk')
+    )
+
+
 def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=None):
     """RN-03: anota un depósito y lo reparte: la cuota, la mora y lo que queda por devolver.
 
@@ -100,9 +182,6 @@ def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=None):
         with transaction.atomic():
             # La matrícula queda bloqueada: dos pagos a la vez no usan el mismo saldo.
             matricula = Matricula.objects.select_for_update().get(pk=cuota.matricula_id)
-            if matricula.estado == EstadoMatricula.CANCELADA:
-                raise ValidationError('Esta inscripción está cancelada: no recibe pagos')
-
             cuotas = matricula.cuotas.con_saldo().order_by('numero')
             anterior = cuotas.filter(numero__lt=cuota.numero, saldo__gt=0).first()
             if anterior:
@@ -122,7 +201,7 @@ def registrar_pago(cuota, operacion, fecha, monto, usuario, confirmado=None):
             )
             pago.full_clean()
             if sobra and sobra != confirmado:
-                raise ValidationError(aviso, code='confirmar', params={'sobra': sobra})
+                raise ValidationError(aviso, code='confirmar', params={'valor': sobra})
             pago.save()
     except IntegrityError as error:
         # Otra persona anotó la misma operación en el mismo segundo.
@@ -140,6 +219,9 @@ def revisar_fecha(fecha):
 
 def repartir(cuota, fecha, monto):
     """Devuelve la parte que paga mora, la que queda por devolver y el aviso que se muestra."""
+    if cuota.matricula.estado == EstadoMatricula.CANCELADA:
+        aviso = 'Esta inscripción está cancelada: este pago quedará por devolver'
+        return Decimal(0), monto, aviso
     if cuota.numero == 1 and cuota.saldo and fecha > cuota.vencimiento:
         return Decimal(0), monto, 'La cuota 1 ya venció: este pago quedará por devolver'
     resto = max(monto - cuota.saldo, Decimal(0))
@@ -155,11 +237,35 @@ def anular_pago(pago, motivo, usuario):
     pago = Pago.objects.select_for_update().get(pk=pago.pk)
     if pago.estado == EstadoPago.ANULADO:
         raise ValidationError('Este pago ya está anulado')
+    if pago.devuelto:
+        raise ValidationError('El dinero de este pago ya se devolvió: no se puede anular')
 
     pago.estado = EstadoPago.ANULADO
     pago.motivo_anulacion = motivo.strip()
     pago.anulado_por = usuario
     pago.anulado_el = timezone.now()
+    pago.full_clean()
+    pago.save()
+    return pago
+
+
+@transaction.atomic
+def devolver(pago, monto, usuario):
+    """RN-12: marca como devuelto el dinero por devolver de un pago. No se deshace.
+
+    `monto` es el que la persona vio y entregó.
+    """
+    pago = Pago.objects.select_for_update().get(pk=pago.pk)
+    if pago.estado == EstadoPago.ANULADO or not pago.por_devolver:
+        raise ValidationError('Este pago no tiene dinero por devolver')
+    if not pago.falta_devolver():
+        raise ValidationError('Este dinero ya fue devuelto')
+    if monto != pago.falta_devolver():
+        raise ValidationError('El monto por devolver cambió: vuelve a la lista')
+
+    pago.devuelto = pago.por_devolver
+    pago.devuelto_por = usuario
+    pago.devuelto_el = timezone.now()
     pago.full_clean()
     pago.save()
     return pago

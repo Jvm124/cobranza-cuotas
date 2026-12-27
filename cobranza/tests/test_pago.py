@@ -81,3 +81,25 @@ class PagoTests(TestCase):
             {'anulado_por': None},
             {'anulado_el': None},
         )
+
+    def test_rn12_lo_devuelto_dice_quien_y_cuando_y_no_se_anula(self):
+        devuelto = {
+            'por_devolver': 100,
+            'devuelto': 100,
+            'devuelto_por': self.usuario,
+            'devuelto_el': timezone.now(),
+        }
+        self.crear_pago(operacion='001', **devuelto)
+        self.comprobar_rechazo(
+            'pago_devuelto_con_registro',
+            self.crear_anulado,
+            devuelto,
+        )
+        self.comprobar_rechazo(
+            'pago_devuelto_con_registro',
+            self.crear_pago,
+            devuelto | {'devuelto_por': None},
+            devuelto | {'devuelto_el': None},
+            devuelto | {'devuelto': 101},
+            devuelto | {'devuelto': -1},
+        )
