@@ -11,6 +11,7 @@ from cobranza.tests.datos import (
     pagar,
     reloj_en,
 )
+from conciliacion.tests.datos import conciliar
 from usuarios.roles import ROLES, aplicar_roles
 
 
@@ -43,6 +44,7 @@ class RolesTests(TestCase):
             self.luis, self.ciclo, Modalidad.CUOTAS, self.cuentas['Analista']
         )
         pago = pagar(matricula, 1, '300')
+        conciliacion = conciliar(self.cuentas['Analista'], '05/04/2027,00123456,300')
         for pantalla, analista, administracion in [
             ('/admin/cobranza/estudiante/add/', 200, 200),
             (f'/admin/cobranza/estudiante/{self.luis.pk}/change/', 200, 200),
@@ -63,6 +65,8 @@ class RolesTests(TestCase):
             (f'/pagos/{pago.pk}/devolver/', 403, 200),
             ('/devoluciones/', 403, 200),
             ('/cierre/', 403, 200),
+            ('/conciliar/', 200, 200),
+            (f'/conciliaciones/{conciliacion.pk}/', 200, 200),
             ('/admin/usuarios/usuario/', 403, 200),
             ('/admin/usuarios/usuario/add/', 403, 200),
             # Los roles no se editan en el panel.
@@ -85,7 +89,7 @@ class RolesTests(TestCase):
         ]:
             self.entrar_como(rol)
             inicio = self.client.get('/admin/')
-            for enlace in ['/inscribir/', '/deudas/']:
+            for enlace in ['/inscribir/', '/deudas/', '/conciliar/']:
                 with self.subTest(rol=rol, enlace=enlace):
                     self.assertContains(inicio, enlace)
             for enlace in ['/cierre/', '/devoluciones/', '/admin/usuarios/']:

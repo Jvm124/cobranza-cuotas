@@ -5,7 +5,7 @@
 
 {% block content %}
 {% block resumen %}{% endblock %}
-<form method="post">
+<form method="post"{% if formulario.is_multipart %} enctype="multipart/form-data"{% endif %}>
   {% csrf_token %}
   {{ formulario.non_field_errors }}
   <fieldset class="module aligned">

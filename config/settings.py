@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'cobranza',
+    'conciliacion',
     'axes',
     # Va al final: sus roles usan los permisos de las demás.
     'usuarios',

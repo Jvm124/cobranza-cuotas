@@ -12,6 +12,9 @@
       {% if perms.cobranza.view_cuota %}
       <tr><th scope="row"><a href="{% url 'deudas' %}">Ver quién debe</a></th></tr>
       {% endif %}
+      {% if perms.conciliacion.add_conciliacion %}
+      <tr><th scope="row"><a href="{% url 'conciliar' %}">Conciliar con el banco</a></th></tr>
+      {% endif %}
       {% if perms.cobranza.cerrar_matricula %}
       <tr><th scope="row"><a href="{% url 'cerrar_matricula' %}">Cerrar la matrícula</a></th></tr>
       {% endif %}

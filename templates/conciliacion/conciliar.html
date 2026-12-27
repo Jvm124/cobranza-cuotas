@@ -1,0 +1,38 @@
+{% extends 'cobranza/formulario.html' %}
+
+{% block resumen %}
+<p>
+  Sube el archivo de depósitos como lo descargaste del banco. No lo guardes con Excel: borra los
+  ceros de adelante de la operación. Es un CSV con estas columnas:
+</p>
+<pre>fecha,operacion,monto
+05/04/2027,00123456,500.00</pre>
+<p>
+  Escribe las mismas fechas que elegiste en el banco. Comparar no cambia ningún pago.
+</p>
+{% endblock %}
+
+{% block boton %}Comparar{% endblock %}
+
+{% block content %}
+{{ block.super }}
+{% if anteriores %}
+<h2>Conciliaciones anteriores</h2>
+<table>
+  <thead>
+    <tr><th>Archivo</th><th>Desde</th><th>Hasta</th><th>Lo subió</th><th>Cuándo</th></tr>
+  </thead>
+  <tbody>
+    {% for conciliacion in anteriores %}
+    <tr>
+      <td><a href="{% url 'conciliacion' conciliacion.pk %}">{{ conciliacion.archivo }}</a></td>
+      <td>{{ conciliacion.desde|date:'d/m/Y' }}</td>
+      <td>{{ conciliacion.hasta|date:'d/m/Y' }}</td>
+      <td>{{ conciliacion.hecha_por }}</td>
+      <td>{{ conciliacion.hecha_el|date:'d/m/Y H:i' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

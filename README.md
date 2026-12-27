@@ -4,16 +4,16 @@
 
 Aplicación web para el personal de un instituto pequeño que cobra sus cuotas por el banco.
 
-Antes anotaban los pagos en Excel. Para saber quién debía, revisaban fila por fila, y algunos pagos se olvidaban o se anotaban dos veces. Con esta aplicación podrán registrar los pagos de cada estudiante y ver cuánto debe, cuánta mora tiene y si está en riesgo por sus atrasos.
+Antes anotaban los pagos en Excel. Para saber quién debía, revisaban fila por fila, y algunos pagos se olvidaban o se anotaban dos veces. Con esta aplicación podrán registrar los pagos de cada estudiante y ver cuánto debe, cuánta mora tiene y si está en riesgo por sus atrasos. También podrán comparar los pagos con el archivo del banco.
 
 Es un proyecto de práctica. El instituto y todos los datos son inventados.
 
 ## Qué funciona hoy
 
-El proyecto avanza por etapas, y están terminadas 6 de 8:
+El proyecto avanza por etapas, y están terminadas 7 de 8:
 
 - El personal inicia sesión para entrar. Tras 5 claves equivocadas seguidas, la cuenta se bloquea 15 minutos.
-- Hay dos roles. El analista registra estudiantes, inscripciones y pagos. Administración hace lo mismo, y además crea ciclos, cierra la matrícula, marca devoluciones y maneja las cuentas.
+- Hay dos roles. El analista registra estudiantes, inscripciones y pagos, y los compara con el banco. Administración hace lo mismo, y además crea ciclos, cierra la matrícula, marca devoluciones y maneja las cuentas.
 - Registra estudiantes con su DNI, que debe tener 8 dígitos y no repetirse.
 - Ve la lista de estudiantes en una pantalla propia.
 - Crea ciclos, como 2027-1, con su calendario de cuotas. No se guarda un calendario incompleto ni con vencimientos en desorden.
@@ -25,6 +25,7 @@ El proyecto avanza por etapas, y están terminadas 6 de 8:
 - Cierra la matrícula de un ciclo: muestra quién no completó la cuota 1 a tiempo y, al confirmar, cancela esas inscripciones. Lo que pagaron queda por devolver.
 - Retira a un estudiante, con el día en que avisó. Sigue debiendo todas sus cuotas.
 - Ve el dinero por devolver y lo marca como devuelto una sola vez.
+- Compara los pagos con el archivo del banco, un CSV con fecha, operación y monto. Muestra qué coincide, qué falta en cada lado, qué tiene otro monto u otra fecha y qué está repetido. Si una fila del archivo está mal, lo rechaza completo y dice cuál es.
 
 Las reglas del negocio y las etapas que siguen están en [docs/PLAN.md](docs/PLAN.md).
 
