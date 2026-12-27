@@ -1,6 +1,6 @@
 # Plan: Cobranza de Cuotas
 
-Plan aprobado el 23/12/2026. Etapa actual: 6.
+Plan aprobado el 23/12/2026. Etapa actual: 7.
 Al terminar cada etapa se actualizan las secciones 7 y 8.
 
 ## 1. Qué es
@@ -76,15 +76,15 @@ va a quedar por devolver, la pantalla avisa cuánto y pide confirmar ese monto a
 guardar. Si el monto cambia, pregunta otra vez.
 
 Las cuotas se pagan en orden: no se anota un pago de la 3 si la 2 todavía tiene saldo. La
-fecha del pago es de hoy o antes, y de hace menos de un año. Una inscripción cancelada no
-recibe pagos.
+fecha del pago es de hoy o antes, y de hace menos de un año. Si la inscripción está
+cancelada, todo el pago queda por devolver.
 
 - Ejemplo: Luis debe S/ 500 de la cuota 3 y S/ 0.50 de mora. Deposita S/ 600: S/ 500 van a
   la cuota, S/ 0.50 a la mora y S/ 99.50 quedan por devolver.
 - Mensajes: «El monto debe ser mayor que cero». «Sobran S/ 99.50: quedarán por devolver». «La
   cuota 2 todavía tiene saldo: anota primero ese pago». «La fecha del pago no puede ser
   futura». «Ese pago es de hace un año o más: revisa el año». «Esta inscripción está
-  cancelada: no recibe pagos».
+  cancelada: este pago quedará por devolver».
 
 ### RN-04. Número de operación
 
@@ -99,9 +99,10 @@ para no perder los ceros de adelante.
 
 Un pago no se edita ni se borra. Se anula con un motivo y se anota el correcto. Queda quién
 lo anuló y cuándo, y no se deshace. Al anularlo vuelve el saldo de su cuota, y los demás
-pagos no cambian.
+pagos no cambian. Un pago que ya tuvo una devolución no se anula.
 
-- Mensajes: «Escribe el motivo de la anulación». «Este pago ya está anulado».
+- Mensajes: «Escribe el motivo de la anulación». «Este pago ya está anulado». «El dinero de
+  este pago ya se devolvió: no se puede anular».
 
 ### RN-06. Estado del estudiante
 
@@ -111,10 +112,15 @@ atraso» y con 2 o más «En riesgo». La mora pendiente no cuenta como cuota at
 ### RN-07. Retiro
 
 Solo se retira quien está matriculado. Sigue debiendo todas sus cuotas: el retiro solo
-marca la matrícula como «Retirada», con su fecha.
+marca la matrícula como «Retirada».
 
+La fecha de retiro es el día en que avisó: hoy o antes, y no antes de su inscripción. También
+queda quién lo anotó y cuándo.
+
+- Ejemplo: Luis avisa el 14/05 y el personal lo anota el 17/05. La fecha de retiro es el 14/05.
 - Mensajes: «Solo se puede retirar a un estudiante matriculado». «Esta matrícula ya está
-  retirada».
+  retirada». «La fecha del retiro no puede ser futura». «El retiro no puede ser anterior a la
+  inscripción, del 01/02/2027».
 
 ### RN-08. Conciliación
 
@@ -139,13 +145,18 @@ con fecha posterior queda completo por devolver.
 
 Después de conciliar, administración cierra la matrícula. Las inscripciones con la cuota 1
 incompleta pasan a «Cancelada», sus cuotas dejan de contar y lo pagado queda por devolver.
-Antes de confirmar se muestra la lista. Se cancelan todas o ninguna.
+Antes de confirmar se muestra la lista. Si cambia quiénes están en ella, se muestra otra vez. Se
+cancelan todas o ninguna.
 
 Si después del cierre se anula un pago de la cuota 1, el estudiante sigue inscrito y se anota
 el pago correcto con su fecha real. Si en realidad nunca pagó, se cancela en otro cierre.
 
-- Mensajes: «La cuota 1 vence el 26/02/2027. Todavía no se puede cerrar la matrícula». «La
-  cuota 1 ya venció: este pago quedará por devolver».
+Si el cierre canceló a alguien por error, administración lo inscribe fuera de fecha (RN-01).
+Sus pagos se anulan y se anotan en la inscripción nueva, con su fecha real.
+
+- Mensajes: «La cuota 1 vence el 26/02/2027. Todavía no se puede cerrar la matrícula».
+  «Inscripciones por cancelar: 3. Lo pagado quedará por devolver». «No hay inscripciones por
+  cancelar en este ciclo». «La cuota 1 ya venció: este pago quedará por devolver».
 
 ### RN-10. Mora
 
@@ -171,9 +182,11 @@ le falten, aunque todavía no venzan.
 
 ### RN-12. Devolución
 
-El dinero por devolver se marca como devuelto una sola vez. Queda quién lo marcó y cuándo.
+El dinero por devolver se marca como devuelto una sola vez, después de entregarlo. Queda cuánto
+fue, quién lo marcó y cuándo, y no se deshace.
 
-- Mensaje: «Este dinero ya fue devuelto».
+- Mensajes: «Este dinero ya fue devuelto». «Este pago no tiene dinero por devolver». «El monto
+  por devolver cambió: vuelve a la lista».
 
 ### RN-13. Ciclo y calendario
 
@@ -202,17 +215,17 @@ vigentes, primero se anulan y después se anotan en la inscripción correcta.
 
 ### Tablas
 
-| Tabla                      | Campos importantes                                                                                                                                   | No se repite                             |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Usuario                    | Los que trae Django                                                                                                                                  | Nombre de usuario                        |
-| Estudiante                 | Documento (DNI de 8 dígitos), nombres, apellidos                                                                                                     | Documento                                |
-| Ciclo                      | Nombre, mora por día                                                                                                                                 | Nombre                                   |
-| CuotaCiclo (el calendario) | Ciclo, modalidad, número, vencimiento, monto                                                                                                         | Ciclo + modalidad + número               |
-| Matricula                  | Estudiante, ciclo, modalidad, estado, fecha de retiro; quién y cuándo la inscribió (con motivo, si fue fuera de fecha) y la canceló (con motivo)     | Estudiante + ciclo, salvo las canceladas |
-| Cuota                      | Matrícula, número, vencimiento, monto                                                                                                                | Matrícula + número                       |
-| Pago                       | Cuota, operación, fecha de pago, monto, parte a la mora, parte por devolver, estado; quién y cuándo lo registró, lo anuló (con motivo) y lo devolvió | Operación, salvo los anulados            |
-| Conciliacion               | Nombre del archivo, desde, hasta, quién y cuándo                                                                                                     | —                                        |
-| LineaBanco                 | Conciliación, fila, operación, fecha, monto                                                                                                          | Conciliación + fila                      |
+| Tabla                      | Campos importantes                                                                                                                                                   | No se repite                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Usuario                    | Los que trae Django                                                                                                                                                  | Nombre de usuario                        |
+| Estudiante                 | Documento (DNI de 8 dígitos), nombres, apellidos                                                                                                                     | Documento                                |
+| Ciclo                      | Nombre, mora por día                                                                                                                                                 | Nombre                                   |
+| CuotaCiclo (el calendario) | Ciclo, modalidad, número, vencimiento, monto                                                                                                                         | Ciclo + modalidad + número               |
+| Matricula                  | Estudiante, ciclo, modalidad, estado, fecha de retiro; quién y cuándo la inscribió (con motivo, si fue fuera de fecha), la canceló (con motivo) y anotó el retiro    | Estudiante + ciclo, salvo las canceladas |
+| Cuota                      | Matrícula, número, vencimiento, monto                                                                                                                                | Matrícula + número                       |
+| Pago                       | Cuota, operación, fecha de pago, monto, parte a la mora, parte por devolver, monto devuelto, estado; quién y cuándo lo registró, lo anuló (con motivo) y lo devolvió | Operación, salvo los anulados            |
+| Conciliacion               | Nombre del archivo, desde, hasta, quién y cuándo                                                                                                                     | —                                        |
+| LineaBanco                 | Conciliación, fila, operación, fecha, monto                                                                                                                          | Conciliación + fila                      |
 
 ### Ejemplo de calendario: ciclo 2027-1
 
@@ -245,6 +258,8 @@ riesgo». La cuota no tiene estado: deja de contar si su matrícula está cancel
 - Un pago con monto cero o negativo, o con partes que sumen más que su monto.
 - Un pago anulado o una matrícula cancelada sin motivo, sin quién o sin cuándo. Al cerrar la
   matrícula, el motivo lo escribe el sistema.
+- Una matrícula retirada sin fecha de retiro, sin quién la anotó o sin cuándo.
+- Devolver más de lo que hay por devolver, y anular un pago que ya tuvo una devolución.
 - Borrar un estudiante o un ciclo que ya tiene matrículas.
 
 ## 5. Acciones y pantallas
@@ -303,7 +318,8 @@ Archivos de una app, según lo que necesite:
 - Las acciones están en `servicios.py`. Ni las vistas ni las plantillas tienen reglas.
 - Una acción que cambia varias cosas se hace completa o no se hace (`transaction.atomic`).
 - Al repartir un pago se bloquea su matrícula (`select_for_update`), para que dos pagos a
-  la vez no usen el mismo saldo.
+  la vez no usen el mismo saldo. El cierre bloquea todas las inscripciones del ciclo: un pago
+  que llega mientras tanto espera.
 - El atraso y la mora se calculan en un solo lugar: `cobranza/consultas.py`.
 
 **Base de datos**
@@ -348,16 +364,12 @@ Archivos de una app, según lo que necesite:
 | 3   | Pagos                          | Anoto S/ 300 de una cuota de S/ 500, faltan S/ 200, y anulo un pago     | RN-03, RN-04, RN-05, RN-09 | Terminada |
 | 4   | Roles y cuentas                | El analista no ve las cuentas y el login se bloquea tras 5 fallos       | RN-01                      | Terminada |
 | 5   | Deudas y mora                  | Veo quién debe y cuánto, y lo abro en Excel                             | RN-02, RN-06, RN-10, RN-11 | Terminada |
-| 6   | Cierre, retiros y devoluciones | Cierro la matrícula y quien no completó la cuota 1 queda cancelado      | RN-07, RN-09, RN-12        | Pendiente |
+| 6   | Cierre, retiros y devoluciones | Cierro la matrícula y quien no completó la cuota 1 queda cancelado      | RN-07, RN-09, RN-12        | Terminada |
 | 7   | Conciliación                   | Subo el archivo del banco y veo qué coincide y qué no                   | RN-08                      | Pendiente |
 | 8   | Entrega                        | Otra persona lo arranca siguiendo el README                             | —                          | Pendiente |
 
-Una regla se completa después: cerrar la matrícula (RN-09) se agrega en la etapa 6.
-
 ## 8. Por decidir
 
-- **Etapa 6:** qué fechas de retiro se aceptan. Qué se hace con un depósito que llega después
-  de cancelar la inscripción.
 - **Etapa 7:** qué hacer si la operación coincide, pero la fecha no.
 - **Etapa 8:** cómo entregar los estilos del panel con `COBRANZA_DEBUG=False`. Django solo
   los entrega en desarrollo.
@@ -385,6 +397,20 @@ Una regla se completa después: cerrar la matrícula (RN-09) se agrega en la eta
   corregir un pago baja la mora, lo pagado de más cubre la mora que venga después.
 - **La matrícula la cierra una persona.** Un pago hecho a tiempo puede anotarse tarde, y un
   cierre automático cancelaría a ese estudiante por error.
+- **El cierre confirma la lista que se vio.** Mientras alguien la mira, otra persona puede anotar
+  el pago que faltaba. En ese caso no se cancela a nadie y se muestra la lista nueva.
+- **La fecha de retiro es el día en que avisó.** El personal puede anotarlo días después.
+- **El cierre no cancela a quien ya se retiró.** Un retiro no se deshace. Límite conocido: si
+  después se anula su pago de la cuota 1 y en realidad nunca la pagó, lo que pagó por otras
+  cuotas no pasa a por devolver.
+- **Un depósito en una inscripción cancelada se anota.** Queda por devolver: así no se pierde de
+  vista y coincide con el archivo del banco.
+- **Un pago con dinero devuelto no se anula.** Si se anulara y se anotara otra vez, ese dinero
+  volvería a salir por devolver y se podría entregar dos veces. Límite conocido: si ese pago
+  estaba mal anotado, ya no se corrige.
+- **Lo devuelto se guarda como un monto.** Casi siempre es todo lo que sobró. Pero si después el
+  cierre cancela esa inscripción, el resto de ese depósito también se devuelve, y solo falta la
+  diferencia. Límite conocido: quién y cuándo son los de la última devolución.
 - **El atraso y la mora no se guardan.** Habría que actualizarlos todos los días.
 - **Todo lo que se debe sale de una misma consulta.** Así, el reporte, la inscripción y el
   pago calculan igual.

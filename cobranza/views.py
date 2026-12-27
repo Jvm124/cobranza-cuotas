@@ -3,12 +3,20 @@ from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from . import consultas, servicios
 from .excel import libro_de_deudas
-from .forms import InscribirForm, MotivoForm, RegistrarPagoForm
-from .models import Ciclo, Estudiante, Matricula, Pago
+from .forms import (
+    CerrarMatriculaForm,
+    DevolverForm,
+    InscribirForm,
+    MotivoForm,
+    RegistrarPagoForm,
+    RetirarForm,
+)
+from .models import Ciclo, EstadoMatricula, Estudiante, Matricula, Pago
 
 
 def mostrar(request, plantilla, titulo, **datos):
@@ -69,6 +77,40 @@ def cancelar_inscripcion(request, pk):
     )
 
 
+@permission_required('cobranza.change_matricula', raise_exception=True)
+def retirar(request, pk):
+    matricula = get_object_or_404(Matricula, pk=pk)
+    formulario = RetirarForm(request.POST or None)
+    if ejecutar(formulario, servicios.retirar, matricula=matricula, usuario=request.user):
+        messages.success(request, f'Se retiró a {matricula}')
+        return redirect('admin:cobranza_matricula_change', pk)
+    return mostrar(
+        request,
+        'cobranza/retirar.html',
+        'Retirar',
+        formulario=formulario,
+        matricula=matricula,
+    )
+
+
+@permission_required('cobranza.cerrar_matricula', raise_exception=True)
+def cerrar_matricula(request):
+    formulario = CerrarMatriculaForm(request.POST or None)
+    canceladas = ejecutar(formulario, servicios.cerrar_matricula, usuario=request.user)
+    if canceladas:
+        ciclo = formulario.cleaned_data['ciclo']
+        messages.success(
+            request,
+            f'Se cerró la matrícula del ciclo {ciclo}. '
+            f'Inscripciones canceladas: {len(canceladas)}',
+        )
+        filtro = {'ciclo__id__exact': ciclo.pk, 'estado__exact': EstadoMatricula.CANCELADA}
+        return redirect(reverse('admin:cobranza_matricula_changelist', query=filtro))
+    return mostrar(
+        request, 'cobranza/cerrar_matricula.html', 'Cerrar la matrícula', formulario=formulario
+    )
+
+
 @permission_required('cobranza.add_pago', raise_exception=True)
 def registrar_pago(request, pk):
     matricula = get_object_or_404(Matricula, pk=pk)
@@ -105,6 +147,32 @@ def anular_pago(request, pk):
         'Anular pago',
         formulario=formulario,
         pago=pago,
+    )
+
+
+@permission_required('cobranza.devolver', raise_exception=True)
+def devoluciones(request):
+    pagos = Pago.objects.sin_devolver().order_by('fecha', 'pk')
+    pagos = pagos.select_related('cuota__matricula__estudiante', 'cuota__matricula__ciclo')
+    return mostrar(request, 'cobranza/devoluciones.html', 'Dinero por devolver', pagos=pagos)
+
+
+@permission_required('cobranza.devolver', raise_exception=True)
+def devolver(request, pk):
+    pago = get_object_or_404(Pago, pk=pk)
+    estudiante = pago.cuota.matricula.estudiante
+    formulario = DevolverForm(request.POST or None, initial={'monto': pago.falta_devolver()})
+    if ejecutar(formulario, servicios.devolver, pago=pago, usuario=request.user):
+        monto = formulario.cleaned_data['monto']
+        messages.success(request, f'Se marcaron S/ {monto:.2f} como devueltos a {estudiante}')
+        return redirect('devoluciones')
+    return mostrar(
+        request,
+        'cobranza/devolver.html',
+        'Marcar como devuelto',
+        formulario=formulario,
+        pago=pago,
+        estudiante=estudiante,
     )
 
 

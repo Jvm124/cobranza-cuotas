@@ -61,6 +61,23 @@ class MatriculaTests(TestCase):
             ):
                 self.cancelar(matricula, **falta)
 
+    def test_rn07_una_retirada_dice_que_dia_quien_y_cuando(self):
+        matricula = Matricula.objects.filter(pk=self.crear_matricula().pk)
+        retiro = {
+            'estado': EstadoMatricula.RETIRADA,
+            'fecha_retiro': date(2027, 5, 14),
+            'retiro_anotado_por': self.usuario,
+            'retiro_anotado_el': timezone.now(),
+        }
+        for falta in ['fecha_retiro', 'retiro_anotado_por', 'retiro_anotado_el']:
+            with (
+                self.subTest(falta=falta),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                matricula.update(**(retiro | {falta: None}))
+        matricula.update(**retiro)
+
     def test_no_se_borra_un_ciclo_ni_un_estudiante_con_matriculas(self):
         self.crear_matricula()
         for registro in [self.ciclo, self.luis]:

@@ -44,13 +44,48 @@ class MotivoForm(forms.Form):
     )
 
 
+class ConfirmarForm(forms.Form):
+    """Muestra la casilla `confirmado` cuando el servicio pide confirmar.
+
+    Su valor es lo que la persona vio, y no un «sí»: si eso cambia, vuelve a preguntar.
+    """
+
+    def add_error(self, field, error):
+        super().add_error(field, error)
+        if getattr(error, 'code', None) == 'confirmar':
+            self.por_confirmar = error.params
+            self.data = self.data.copy()
+            self.data.pop('confirmado', None)
+            casilla = forms.CheckboxInput({'value': error.params['valor']})
+            self.fields['confirmado'].widget = casilla
+
+
+class CerrarMatriculaForm(ConfirmarForm):
+    ciclo = forms.ModelChoiceField(
+        Ciclo.objects.order_by('-nombre'),
+        empty_label='Elige un ciclo',
+    )
+    confirmado = forms.CharField(
+        label='Cancelarlas todas',
+        required=False,
+        widget=forms.HiddenInput,
+    )
+
+
+class RetirarForm(forms.Form):
+    fecha = forms.DateField(
+        label='Día en que avisó',
+        widget=forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+    )
+
+
 class CuotaField(forms.ModelChoiceField):
     def label_from_instance(self, cuota):
         falta = f'faltan S/ {cuota.saldo}' if cuota.saldo else 'completa'
         return f'Cuota {cuota.numero}, vence el {cuota.vencimiento:%d/%m/%Y}: {falta}'
 
 
-class RegistrarPagoForm(forms.Form):
+class RegistrarPagoForm(ConfirmarForm):
     cuota = CuotaField(Cuota.objects.none(), empty_label=None)
     operacion = forms.CharField(
         label='Número de operación',
@@ -75,17 +110,10 @@ class RegistrarPagoForm(forms.Form):
         # Si ya no falta ninguna, propone la última: ahí se anota un pago que solo es de mora.
         self.fields['cuota'].initial = cuotas.filter(saldo__gt=0).first() or cuotas.last()
 
-    def add_error(self, field, error):
-        """Muestra la casilla cuando el servicio pide confirmar. Su valor es lo que sobra.
 
-        Así se acepta un monto y no un «sí»: si el monto cambia, vuelve a preguntar.
-        """
-        super().add_error(field, error)
-        if getattr(error, 'code', None) == 'confirmar':
-            self.data = self.data.copy()
-            self.data.pop('confirmado', None)
-            casilla = forms.CheckboxInput({'value': error.params['sobra']})
-            self.fields['confirmado'].widget = casilla
+class DevolverForm(forms.Form):
+    # El monto que la persona ve en la página. Si cambió, el servicio avisa.
+    monto = forms.DecimalField(widget=forms.HiddenInput)
 
 
 class CalendarioFormSet(forms.BaseInlineFormSet):

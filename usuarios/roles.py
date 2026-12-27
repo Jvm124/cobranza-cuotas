@@ -11,7 +11,7 @@ ANALISTA = [
     'cobranza.view_cuotaciclo',
     'cobranza.view_matricula',
     'cobranza.add_matricula',  # inscribir
-    'cobranza.change_matricula',  # cancelar una inscripción
+    'cobranza.change_matricula',  # cancelar una inscripción y retirar
     'cobranza.view_cuota',
     'cobranza.view_pago',
     'cobranza.add_pago',
@@ -27,6 +27,8 @@ ADMINISTRACION = [
     'cobranza.add_cuotaciclo',
     'cobranza.change_cuotaciclo',
     'cobranza.inscribir_fuera_de_fecha',
+    'cobranza.cerrar_matricula',
+    'cobranza.devolver',
     'usuarios.view_usuario',
     'usuarios.add_usuario',
     'usuarios.change_usuario',

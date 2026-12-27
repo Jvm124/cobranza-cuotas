@@ -1,0 +1,33 @@
+{% extends 'cobranza/formulario.html' %}
+
+{% block resumen %}
+<p>
+  El cierre cancela las inscripciones que no completaron la cuota 1 a tiempo. Antes, anota todos
+  los depósitos que llegaron al banco. No se puede deshacer.
+</p>
+{% if formulario.por_confirmar %}
+<table>
+  <thead>
+    <tr>
+      <th>DNI</th><th>Estudiante</th><th>Modalidad</th>
+      <th>Falta de la cuota 1</th><th>Quedará por devolver</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for matricula in formulario.por_confirmar.incompletas %}
+    <tr>
+      <td>{{ matricula.estudiante.documento }}</td>
+      <td>
+        <a href="{% url 'admin:cobranza_matricula_change' matricula.pk %}">{{ matricula.estudiante }}</a>
+      </td>
+      <td>{{ matricula.get_modalidad_display }}</td>
+      <td>{{ matricula.falta }}</td>
+      <td>{{ matricula.por_devolver|floatformat:2 }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
+
+{% block boton %}{% if formulario.por_confirmar %}Cerrar la matrícula{% else %}Ver la lista{% endif %}{% endblock %}

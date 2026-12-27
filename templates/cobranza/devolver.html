@@ -1,0 +1,15 @@
+{% extends 'cobranza/formulario.html' %}
+
+{% block resumen %}
+<p>
+  Vas a marcar S/ {{ pago.falta_devolver }} como devueltos a <strong>{{ estudiante }}</strong>, con
+  DNI {{ estudiante.documento }}. Son del pago con la operación {{ pago.operacion }}. Hazlo después
+  de entregar el dinero. No se puede deshacer.
+</p>
+{% endblock %}
+
+{% block boton %}Marcar como devuelto{% endblock %}
+
+{% block volver %}
+<a class="closelink" href="{% url 'devoluciones' %}">Volver</a>
+{% endblock %}

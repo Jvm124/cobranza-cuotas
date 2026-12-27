@@ -1,19 +1,15 @@
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import suppress
 from datetime import date
 from decimal import Decimal
-from threading import Barrier, BrokenBarrierError
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
-from django.db import connection
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from cobranza import consultas, servicios
 from cobranza.models import Modalidad, Pago
 
-from .datos import crear_ciclo, crear_luis, crear_usuario, pagar, reloj_en
+from .datos import a_la_vez, crear_ciclo, crear_luis, crear_usuario, pagar, reloj_en
 
 REPETIDA = 'Ese número de operación ya está registrado'
 
@@ -110,9 +106,13 @@ class RegistrarPagoTests(TestCase):
         self.assertEqual(pago.por_devolver, Decimal(400))
         self.assertEqual(self.saldo(1), Decimal(400))
 
-    def test_una_inscripcion_cancelada_no_recibe_pagos(self):
+    def test_rn03_si_la_inscripcion_esta_cancelada_todo_queda_por_devolver(self):
         servicios.cancelar_inscripcion(self.matricula, 'Era al contado', self.usuario)
-        self.comprobar_rechazo('Esta inscripción está cancelada: no recibe pagos')
+        mensaje = 'Esta inscripción está cancelada: este pago quedará por devolver'
+        self.comprobar_rechazo(mensaje)
+        pago = pagar(self.matricula, 1, '300', confirmado=Decimal(300))
+        self.assertEqual(pago.por_devolver, Decimal(300))
+        self.assertEqual(self.saldo(1), Decimal(700))
 
 
 class PagarMoraTests(TestCase):
@@ -186,25 +186,12 @@ class DosPagosALaVezTests(TransactionTestCase):
         matricula = servicios.inscribir(
             crear_luis(), crear_ciclo(), Modalidad.CUOTAS, crear_usuario('Pepe')
         )
-        los_dos = Barrier(2)
-        guardar = Pago.save
-
-        def esperar_y_guardar(pago, *args, **kwargs):
-            # Sin el bloqueo, los dos se encuentran aquí con el mismo saldo de S/ 700.
-            with suppress(BrokenBarrierError):
-                los_dos.wait(timeout=0.5)
-            guardar(pago, *args, **kwargs)
 
         def anotar(operacion):
-            try:
-                pago = pagar(matricula, 1, '700', operacion, confirmado=Decimal(700))
-                return pago.por_devolver
-            finally:
-                connection.close()
+            pago = pagar(matricula, 1, '700', operacion, confirmado=Decimal(700))
+            return pago.por_devolver
 
-        with patch.object(Pago, 'save', esperar_y_guardar), ThreadPoolExecutor(2) as personas:
-            por_devolver = sorted(personas.map(anotar, ['001', '002']))
-        self.assertEqual(por_devolver, [0, 700])
+        self.assertCountEqual(a_la_vez(anotar, ['001', '002']), [0, 700])
 
 
 class PantallaPagarTests(TestCase):
@@ -230,6 +217,11 @@ class PantallaPagarTests(TestCase):
 
     def test_se_llega_desde_la_matricula(self):
         self.assertContains(self.client.get(self.pagina), self.pantalla)
+
+    def test_se_llega_tambien_desde_una_cancelada(self):
+        servicios.cancelar_inscripcion(self.matricula, 'Era al contado', self.usuario)
+        self.assertContains(self.client.get(self.pagina), self.pantalla)
+        self.assertContains(self.enviar('300'), 'Esta inscripción está cancelada')
 
     def test_propone_la_primera_cuota_con_saldo(self):
         pagar(self.matricula, 1, '700', '001')

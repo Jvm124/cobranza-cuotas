@@ -1,11 +1,14 @@
 {% extends 'admin/change_form.html' %}
 
 {% block object-tools-items %}
-{% if original.estado != 'cancelada' and perms.cobranza.add_pago %}
+{% if perms.cobranza.add_pago %}
 <li><a class="addlink" href="{% url 'registrar_pago' original.pk %}">Registrar pago</a></li>
 {% endif %}
 {% if original.estado == 'inscrita' and perms.cobranza.change_matricula %}
 <li><a href="{% url 'cancelar_inscripcion' original.pk %}">Cancelar inscripción</a></li>
+{% endif %}
+{% if original.esta_matriculado and perms.cobranza.change_matricula %}
+<li><a href="{% url 'retirar' original.pk %}">Retirar</a></li>
 {% endif %}
 {% endblock %}
 
@@ -19,7 +22,8 @@
         <thead>
           <tr>
             <th>Operación</th><th>Cuota</th><th>Fecha</th>
-            <th>Monto</th><th>A la mora</th><th>Por devolver</th><th>Estado</th>
+            <th>Monto</th><th>A la mora</th><th>Por devolver</th><th>Devuelto</th>
+            <th>Estado</th>
           </tr>
         </thead>
         <tbody>
@@ -31,10 +35,11 @@
             <td>{{ pago.monto }}</td>
             <td>{{ pago.a_mora }}</td>
             <td>{{ pago.por_devolver }}</td>
+            <td>{{ pago.devuelto }}</td>
             <td>{{ pago.get_estado_display }}</td>
           </tr>
           {% empty %}
-          <tr><td colspan="7">Todavía no tiene pagos.</td></tr>
+          <tr><td colspan="8">Todavía no tiene pagos.</td></tr>
           {% endfor %}
         </tbody>
       </table>
