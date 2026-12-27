@@ -159,7 +159,7 @@ class CuotaQuerySet(models.QuerySet):
     def con_saldo(self):
         """Agrega a cada cuota lo pagado y lo que falta. Los pagos anulados no cuentan."""
         pagado = models.Sum(
-            models.F('pagos__monto') - models.F('pagos__por_devolver'),
+            models.F('pagos__monto') - models.F('pagos__a_mora') - models.F('pagos__por_devolver'),
             filter=models.Q(pagos__estado=EstadoPago.VIGENTE),
             default=Decimal('0.00'),
         )
@@ -215,6 +215,7 @@ class Pago(models.Model):
         decimal_places=2,
         validators=[MinValueValidator(Decimal('0.01'), MONTO_CERO)],
     )
+    a_mora = models.DecimalField('parte a la mora', max_digits=7, decimal_places=2, default=0)
     por_devolver = models.DecimalField(max_digits=7, decimal_places=2, default=0)
     estado = models.CharField(max_length=10, choices=EstadoPago, default=EstadoPago.VIGENTE)
     registrado_por = models.ForeignKey(
@@ -248,7 +249,11 @@ class Pago(models.Model):
                 violation_error_message=MONTO_CERO,
             ),
             models.CheckConstraint(
-                condition=models.Q(por_devolver__gte=0, por_devolver__lte=models.F('monto')),
+                condition=models.Q(
+                    a_mora__gte=0,
+                    por_devolver__gte=0,
+                    monto__gte=models.F('a_mora') + models.F('por_devolver'),
+                ),
                 name='pago_partes_dentro_del_monto',
             ),
             # RN-05: un anulado siempre dice por qué, quién y cuándo.

@@ -1,5 +1,7 @@
 from django.contrib import admin
+from django.utils import timezone
 
+from . import consultas
 from .forms import CalendarioFormSet
 from .models import (
     CALENDARIO_COMPLETO,
@@ -108,17 +110,21 @@ class MatriculaAdmin(SoloLecturaAdmin):
 
     def get_fields(self, request, obj=None):
         campos = ['estudiante', 'ciclo', 'modalidad', 'estado']
-        campos += [quien('inscrita_por'), 'inscrita_el']
+        campos += ['mora_pendiente', quien('inscrita_por'), 'inscrita_el']
         if obj and obj.motivo_fuera_de_fecha:
             campos += ['motivo_fuera_de_fecha']
         if obj and obj.estado == EstadoMatricula.CANCELADA:
             campos += [quien('cancelada_por'), 'cancelada_el', 'motivo_cancelacion']
         return campos
 
+    def mora_pendiente(self, matricula):
+        mora = consultas.mora_pendiente(matricula, timezone.localdate())
+        return f'S/ {mora:.2f}'
+
 
 @admin.register(Pago)
 class PagoAdmin(SoloLecturaAdmin):
-    list_display = ['operacion', 'cuota', 'fecha', 'monto', 'por_devolver', 'estado']
+    list_display = ['operacion', 'cuota', 'fecha', 'monto', 'a_mora', 'por_devolver', 'estado']
     list_filter = ['estado', 'fecha']
     list_select_related = ['cuota__matricula__estudiante', 'cuota__matricula__ciclo']
     search_fields = [
@@ -130,7 +136,7 @@ class PagoAdmin(SoloLecturaAdmin):
     ordering = ['-fecha', '-pk']
 
     def get_fields(self, request, obj=None):
-        campos = ['cuota', 'operacion', 'fecha', 'monto', 'por_devolver', 'estado']
+        campos = ['cuota', 'operacion', 'fecha', 'monto', 'a_mora', 'por_devolver', 'estado']
         campos += [quien('registrado_por'), 'registrado_el']
         if obj and obj.estado == EstadoPago.ANULADO:
             campos += [quien('anulado_por'), 'anulado_el', 'motivo_anulacion']

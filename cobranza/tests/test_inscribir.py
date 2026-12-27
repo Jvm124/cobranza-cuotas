@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from cobranza import servicios
-from cobranza.models import Cuota, Matricula, Modalidad
+from cobranza.models import Cuota, Estudiante, Matricula, Modalidad
 
 from .datos import crear_ciclo, crear_luis, crear_usuario, pagar, reloj_en
 
@@ -105,6 +105,70 @@ class InscribirTests(TestCase):
         with patch.object(Cuota, 'save', side_effect=RuntimeError), self.assertRaises(RuntimeError):
             self.inscribir()
         self.assertFalse(Matricula.objects.exists())
+
+
+class DeudaAnteriorTests(TestCase):
+    """El 10/07 Luis quiere inscribirse en el 2027-2. Su cuota 5 del 2027-1 venció el 30/06."""
+
+    def setUp(self):
+        self.usuario = crear_usuario('Pepe')
+        self.luis = crear_luis()
+        with reloj_en(2027, 2, 1):
+            self.anterior = self.inscribir(crear_ciclo())
+        self.nuevo = crear_ciclo('2027-2', dias_despues=184)
+        self.enterContext(reloj_en(2027, 7, 10))
+
+    def inscribir(self, ciclo):
+        return servicios.inscribir(self.luis, ciclo, Modalidad.CUOTAS, self.usuario)
+
+    def pagar_a_tiempo(self, hasta):
+        """Paga desde la cuota 1 hasta esa, todas el 01/02."""
+        for cuota in self.anterior.cuotas.filter(numero__lte=hasta).order_by('numero'):
+            operacion = f'00{cuota.numero}'
+            pagar(self.anterior, cuota.numero, cuota.monto, operacion, date(2027, 2, 1))
+
+    def comprobar_deuda(self, monto):
+        mensaje = f'Este estudiante debe S/ {monto} del ciclo 2027-1. Debe pagarlo antes'
+        with self.assertRaisesMessage(ValidationError, mensaje):
+            self.inscribir(self.nuevo)
+
+    def test_rn11_no_se_inscribe_con_una_cuota_atrasada(self):
+        self.pagar_a_tiempo(hasta=4)
+        self.comprobar_deuda('500.50')
+
+    def test_rn11_cuenta_tambien_la_cuota_que_no_vencio(self):
+        self.pagar_a_tiempo(hasta=4)
+        with reloj_en(2027, 6, 20):
+            self.comprobar_deuda('500.00')
+
+    def test_rn11_se_inscribe_cuando_paga_tambien_la_mora(self):
+        self.pagar_a_tiempo(hasta=4)
+        pagar(self.anterior, 5, '500', '005')
+        self.comprobar_deuda('0.50')
+        pagar(self.anterior, 5, '0.50', '006')
+        self.assertEqual(self.inscribir(self.nuevo).ciclo, self.nuevo)
+
+    def test_rn11_no_debe_quien_no_completo_la_cuota_1(self):
+        pagar(self.anterior, 1, '300', '001', date(2027, 2, 1))
+        self.assertEqual(self.inscribir(self.nuevo).ciclo, self.nuevo)
+
+    def test_rn11_la_deuda_de_otra_persona_no_cuenta(self):
+        self.pagar_a_tiempo(hasta=1)
+        ana = Estudiante.objects.create(documento='11111111', nombres='Ana', apellidos='Díaz')
+        servicios.inscribir(ana, self.nuevo, Modalidad.CUOTAS, self.usuario)
+        self.assertTrue(ana.matriculas.exists())
+
+    def test_rn11_la_deuda_de_un_ciclo_posterior_no_cuenta(self):
+        self.pagar_a_tiempo(hasta=1)
+        jefe = crear_usuario('Jefe', 'inscribir_fuera_de_fecha')
+        pasado = crear_ciclo('2026-2')
+        servicios.inscribir(self.luis, pasado, Modalidad.CUOTAS, jefe, 'Nadie lo inscribió')
+        self.assertTrue(pasado.matriculas.exists())
+
+    def test_rn11_en_el_mismo_ciclo_avisa_que_ya_esta_inscrito(self):
+        self.pagar_a_tiempo(hasta=1)
+        with reloj_en(2027, 2, 10), self.assertRaisesMessage(ValidationError, YA_INSCRITO):
+            self.inscribir(self.anterior.ciclo)
 
 
 class PantallaInscribirTests(TestCase):

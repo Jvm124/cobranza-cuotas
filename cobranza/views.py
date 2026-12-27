@@ -1,9 +1,12 @@
 from django.contrib import admin, messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
-from . import servicios
+from . import consultas, servicios
+from .excel import libro_de_deudas
 from .forms import InscribirForm, MotivoForm, RegistrarPagoForm
 from .models import Ciclo, Estudiante, Matricula, Pago
 
@@ -73,6 +76,8 @@ def registrar_pago(request, pk):
     pago = ejecutar(formulario, servicios.registrar_pago, usuario=request.user)
     if pago:
         mensaje = f'Se anotó el pago de S/ {pago.monto:.2f} en la cuota {pago.cuota.numero}'
+        if pago.a_mora:
+            mensaje += f'. S/ {pago.a_mora:.2f} fueron a la mora'
         if pago.por_devolver:
             mensaje += f'. Quedan S/ {pago.por_devolver:.2f} por devolver'
         messages.success(request, mensaje)
@@ -83,6 +88,7 @@ def registrar_pago(request, pk):
         'Registrar pago',
         formulario=formulario,
         matricula=matricula,
+        mora=consultas.mora_pendiente(matricula, timezone.localdate()),
     )
 
 
@@ -100,3 +106,22 @@ def anular_pago(request, pk):
         formulario=formulario,
         pago=pago,
     )
+
+
+@permission_required('cobranza.view_cuota', raise_exception=True)
+def deudas(request):
+    todos = 'todos' in request.GET
+    filas = consultas.deudas(timezone.localdate(), todos)
+    return mostrar(request, 'cobranza/deudas.html', 'Deudas', filas=filas, todos=todos)
+
+
+@permission_required('cobranza.view_cuota', raise_exception=True)
+def deudas_excel(request):
+    hoy = timezone.localdate()
+    libro = libro_de_deudas(consultas.deudas(hoy, 'todos' in request.GET))
+    respuesta = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition': f'attachment; filename="deudas-{hoy}.xlsx"'},
+    )
+    libro.save(respuesta)
+    return respuesta

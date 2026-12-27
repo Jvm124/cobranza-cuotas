@@ -10,7 +10,7 @@ from django.db import connection
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
-from cobranza import servicios
+from cobranza import consultas, servicios
 from cobranza.models import Modalidad, Pago
 
 from .datos import crear_ciclo, crear_luis, crear_usuario, pagar, reloj_en
@@ -115,6 +115,69 @@ class RegistrarPagoTests(TestCase):
         self.comprobar_rechazo('Esta inscripción está cancelada: no recibe pagos')
 
 
+class PagarMoraTests(TestCase):
+    """La cuota 2 vence el 31/03. Cada día de atraso suma S/ 0.05."""
+
+    def setUp(self):
+        self.usuario = crear_usuario('Pepe')
+        with reloj_en(2027, 2, 20):
+            self.matricula = servicios.inscribir(
+                crear_luis(), crear_ciclo(), Modalidad.CUOTAS, self.usuario
+            )
+            pagar(self.matricula, 1, '700', '001')
+        self.enterContext(reloj_en(2027, 4, 20))
+
+    def pagar(self, numero, monto, operacion, dia, confirmado=None):
+        """Anota un depósito hecho ese día de abril."""
+        return pagar(
+            self.matricula, numero, monto, operacion, date(2027, 4, dia), confirmado
+        )
+
+    def mora(self):
+        return consultas.mora_pendiente(self.matricula, date(2027, 4, 20))
+
+    def test_rn03_reparte_en_la_cuota_la_mora_y_por_devolver(self):
+        """Es el ejemplo de docs/PLAN.md."""
+        self.pagar(2, '500', '002', dia=10)
+        self.assertEqual(self.mora(), Decimal('0.50'))
+        pago = self.pagar(3, '600', '003', dia=20, confirmado=Decimal('99.50'))
+        self.assertEqual((pago.a_mora, pago.por_devolver), (Decimal('0.50'), Decimal('99.50')))
+        self.assertEqual(self.matricula.cuotas.con_saldo().get(numero=3).saldo, 0)
+        self.assertEqual(self.mora(), 0)
+
+    def test_rn03_un_deposito_paga_la_cuota_y_su_propia_mora(self):
+        pago = self.pagar(2, '500.50', '002', dia=10)
+        self.assertEqual((pago.a_mora, pago.por_devolver), (Decimal('0.50'), 0))
+
+    def test_rn03_un_pago_incompleto_no_paga_mora(self):
+        pago = self.pagar(2, '300', '002', dia=10)
+        self.assertEqual((pago.a_mora, pago.por_devolver), (0, 0))
+
+    def test_rn10_la_mora_se_puede_pagar_sola_y_en_partes(self):
+        self.pagar(2, '500', '002', dia=10)
+        pago = self.pagar(2, '0.20', '003', dia=15)
+        self.assertEqual((pago.a_mora, pago.por_devolver), (Decimal('0.20'), 0))
+        self.assertEqual(self.mora(), Decimal('0.30'))
+
+    def test_rn10_se_puede_pagar_antes_de_completar_la_cuota_atrasada(self):
+        """Debe toda la cuota 2. El depósito es solo por la mora y se anota en la cuota 1."""
+        pago = self.pagar(1, '0.50', '002', dia=10)
+        self.assertEqual((pago.a_mora, pago.por_devolver), (Decimal('0.50'), 0))
+        self.assertEqual(self.mora(), Decimal('0.50'))
+
+    def test_rn10_la_mora_se_cuenta_hasta_el_dia_del_deposito(self):
+        """Depositó el 10/04 y se anota el 20/04: son 10 días y no 20."""
+        pago = self.pagar(2, '501', '002', dia=10, confirmado=Decimal('0.50'))
+        self.assertEqual((pago.a_mora, pago.por_devolver), (Decimal('0.50'), Decimal('0.50')))
+
+    def test_rn05_al_anular_el_pago_vuelve_la_mora(self):
+        self.pagar(2, '500', '002', dia=10)
+        pago = self.pagar(2, '0.50', '003', dia=15)
+        self.assertEqual(self.mora(), 0)
+        servicios.anular_pago(pago, 'Era de otra persona', self.usuario)
+        self.assertEqual(self.mora(), Decimal('0.50'))
+
+
 class DosPagosALaVezTests(TransactionTestCase):
     """Usa dos conexiones de verdad, y por eso no puede ser un TestCase."""
 
@@ -204,6 +267,25 @@ class PantallaPagarTests(TestCase):
             '<input type="checkbox" name="confirmado" value="199.50" id="id_confirmado">',
             html=True,
         )
+
+    def test_rn10_muestra_la_mora_y_cuanto_se_pago(self):
+        pagar(self.matricula, 1, '700', '001')
+        self.assertNotContains(self.client.get(self.pantalla), 'Mora pendiente')
+        with reloj_en(2027, 4, 10):
+            self.client.force_login(self.usuario)
+            pagar(self.matricula, 2, '500', '002')
+            self.assertContains(self.client.get(self.pagina), 'S/ 0.50')
+            self.assertContains(self.client.get(self.pantalla), 'Mora pendiente hoy: S/ 0.50')
+            cuota_2 = self.matricula.cuotas.get(numero=2).pk
+            respuesta = self.enviar('0.50', cuota=cuota_2, fecha='2027-04-10')
+        self.assertContains(respuesta, 'S/ 0.50 fueron a la mora')
+
+    def test_si_no_falta_nada_propone_la_ultima_cuota(self):
+        """Ahí se anota un depósito que es solo por la mora."""
+        for numero in range(1, 6):
+            pagar(self.matricula, numero, '700' if numero == 1 else '500', f'00{numero}')
+        cuota_5 = self.matricula.cuotas.get(numero=5)
+        self.assertContains(self.client.get(self.pantalla), f'value="{cuota_5.pk}" selected')
 
     def test_rn04_muestra_el_mensaje_de_la_regla(self):
         self.enviar('300')
